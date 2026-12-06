@@ -6,6 +6,21 @@ class Organisation < ApplicationRecord
   has_many :users
 
   has_many :mou_signatures
+  has_many :non_crown_organisation_approvals
+  has_one :active_non_crown_approval, -> { where(revoked_at: nil) },
+    class_name: "NonCrownOrganisationApproval"
+
+  def non_crown_participant?
+    non_crown_organisation_approvals.exists?
+  end
+
+  def current_non_crown_agreement?
+    active_non_crown_approval&.active? &&
+      mou_signatures.non_crown.where(
+        accepted_document_version: MouSignature::CURRENT_NON_CROWN_EDITION,
+        non_crown_organisation_approval_id: active_non_crown_approval.id
+      ).exists?
+  end
   has_many :organisation_domains, dependent: :destroy
 
   has_many :organisation_brands, dependent: :destroy

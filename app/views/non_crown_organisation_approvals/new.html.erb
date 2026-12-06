@@ -1,0 +1,16 @@
+<% set_page_title(title_with_error_prefix("Record non-Crown organisation approval", @approval.errors.any?)) %>
+<% content_for :back_link, govuk_back_link_to(organisation_path(@organisation)) %>
+<div class="govuk-grid-row"><div class="govuk-grid-column-two-thirds">
+  <h1 class="govuk-heading-l">Record non-Crown organisation approval</h1>
+  <p class="govuk-body">Organisation: <strong><%= @organisation.name %></strong></p>
+  <p class="govuk-body">Record the competent institutional decision authorising this organisation to use GOV.UH Forms. Being a technical administrator does not confer authority to approve participation.</p>
+  <%= form_with model: @approval, url: non_crown_organisation_approvals_path(organisation_id: @organisation.id) do |f| %>
+    <%= f.govuk_error_summary %>
+    <%= f.govuk_text_field :authority_reference, label: { text: "Institutional approval reference" } %>
+    <%= f.govuk_text_field :authorising_officer_name, label: { text: "Name of the officer who authorised participation" } %>
+    <%= f.govuk_text_area :authority_scope, label: { text: "Authorised scope of service use" }, hint: { text: "Identify the approved organisation, services and limits of the permission." } %>
+    <%= f.govuk_text_field :approved_on, label: { text: "Date of institutional decision (YYYY-MM-DD)" } %>
+    <%= f.govuk_check_box :authority_confirmed, "1", "0", multiple: false, label: { text: "I confirm the institutional decision exists and its reference has been checked" } %>
+    <%= f.govuk_submit "Record existing approval" %>
+  <% end %>
+</div></div>

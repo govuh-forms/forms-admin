@@ -1,0 +1,23 @@
+class CreateNonCrownOrganisationApprovals < ActiveRecord::Migration[8.1]
+  def change
+    create_table :non_crown_organisation_approvals do |t|
+      t.references :organisation, null: false, foreign_key: true
+      t.references :recorded_by, null: false, foreign_key: { to_table: :users }
+      t.references :revoked_by, null: true, foreign_key: { to_table: :users }
+      t.string :authority_reference, null: false, limit: 500
+      t.string :authorising_officer_name, null: false, limit: 180
+      t.text :authority_scope, null: false
+      t.date :approved_on, null: false
+      t.datetime :revoked_at
+      t.text :revocation_reason
+      t.timestamps
+    end
+
+    add_index :non_crown_organisation_approvals, :organisation_id,
+      unique: true, where: "revoked_at IS NULL",
+      name: "index_current_non_crown_approval_by_organisation"
+    add_check_constraint :non_crown_organisation_approvals,
+      "(revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL) OR (revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND length(trim(revocation_reason)) > 0)",
+      name: "non_crown_approvals_complete_revocation"
+  end
+end

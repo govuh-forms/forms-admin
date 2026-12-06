@@ -8,6 +8,7 @@ class FormPolicy
 
   def can_view_form?
     return true if user.super_admin?
+    return false if form.group&.organisation&.non_crown_participant? && !form.group.organisation.current_non_crown_agreement?
 
     user.groups.include?(form.group) || user.is_organisations_admin?(form.group&.organisation)
   end
@@ -25,12 +26,14 @@ class FormPolicy
   end
 
   def can_make_form_live?
+    return false if form.group&.organisation&.non_crown_participant? && !form.group.organisation.current_non_crown_agreement?
     return can_view_form? if form.group&.active? && can_administer_group?
 
     false
   end
 
   def can_make_language_live?
+    return false if form.group&.organisation&.non_crown_participant? && !form.group.organisation.current_non_crown_agreement?
     return can_view_form? if form.group&.active? && can_administer_group?
 
     false
