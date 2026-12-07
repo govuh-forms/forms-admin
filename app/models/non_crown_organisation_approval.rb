@@ -32,11 +32,26 @@ class NonCrownOrganisationApproval < ApplicationRecord
       actor&.super_admin? && actor.has_access? && !actor.disabled?
     raise ArgumentError, "Revocation requires a recorded reason" if reason.to_s.strip.empty?
 
+    archived_form_ids = []
     with_lock do
       raise ActiveRecord::RecordInvalid, self if revoked_at.present?
+
+      # Archive every live document under the same database transaction.
+      # If even one archive fails, the approval remains active.
+      forms = organisation.group_forms.includes(:form).map(&:form).compact.uniq(&:id)
+      forms.each do |form|
+        form.with_lock do
+          next unless form.has_live_version
+
+          form.archive_live_form!
+          archived_form_ids << form.id
+        end
+      end
+
       update!(revoked_at: Time.current, revoked_by: actor,
               revocation_reason: reason.to_s.strip)
     end
+    archived_form_ids
   end
 
 private
