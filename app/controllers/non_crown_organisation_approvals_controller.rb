@@ -25,10 +25,13 @@ class NonCrownOrganisationApprovalsController < WebController
 
   def revoke
     @approval = NonCrownOrganisationApproval.find(params[:id])
-    @approval.revoke!(actor: current_user, reason: params[:revocation_reason])
-    redirect_to organisation_path(@approval.organisation), notice: "Non-Crown authorisation revoked"
-  rescue ArgumentError, ActiveRecord::RecordInvalid
-    redirect_to organisation_path(@approval.organisation), alert: "Revocation requires an active approval and a recorded reason"
+    archived_form_ids = @approval.revoke!(actor: current_user, reason: params[:revocation_reason])
+    redirect_to organisation_path(@approval.organisation),
+                notice: "Non-Crown authorisation revoked; #{archived_form_ids.size} live forms archived"
+  rescue ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved,
+         ActiveRecord::RecordNotFound, AASM::InvalidTransition
+    redirect_to organisation_path(@approval.organisation),
+                alert: "Approval not revoked. Check the decision details and live-form archival status."
   end
 
 private
