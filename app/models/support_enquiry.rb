@@ -1,4 +1,6 @@
 class SupportEnquiry < ApplicationRecord
+  has_paper_trail
+
   STATUSES = %w[open in_progress answered closed].freeze
   CATEGORIES = %w[using_forms about_forms].freeze
 
