@@ -3,11 +3,14 @@ class NonCrownOrganisationApprovalsController < WebController
   before_action :set_organisation, only: %i[new create]
 
   def new
+    return head :forbidden unless @organisation.non_crown_body?
+
     @approval = NonCrownOrganisationApproval.new(organisation: @organisation)
     return redirect_to organisation_path(@organisation) if @organisation.active_non_crown_approval.present?
   end
 
   def create
+    return head :forbidden unless @organisation.non_crown_body?
     return head :conflict if @organisation.active_non_crown_approval.present?
 
     @approval = NonCrownOrganisationApproval.new(approval_params)
