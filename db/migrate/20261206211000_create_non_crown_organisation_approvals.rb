@@ -1,5 +1,5 @@
 class CreateNonCrownOrganisationApprovals < ActiveRecord::Migration[8.1]
-  def change
+  def up
     create_table :non_crown_organisation_approvals do |t|
       t.references :organisation, null: false, foreign_key: true
       t.references :recorded_by, null: false, foreign_key: { to_table: :users }
@@ -19,5 +19,13 @@ class CreateNonCrownOrganisationApprovals < ActiveRecord::Migration[8.1]
     add_check_constraint :non_crown_organisation_approvals,
       "(revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL) OR (revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND length(trim(revocation_reason)) > 0)",
       name: "non_crown_approvals_complete_revocation"
+  end
+  def down
+    if connection.select_value("SELECT 1 FROM non_crown_organisation_approvals LIMIT 1")
+      raise ActiveRecord::IrreversibleMigration,
+        "Participation approvals are historical institutional records. Retain the table and use a forward correction."
+    end
+
+    drop_table :non_crown_organisation_approvals
   end
 end
