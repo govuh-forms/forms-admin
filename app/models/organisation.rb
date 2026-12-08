@@ -7,15 +7,45 @@ class Organisation < ApplicationRecord
 
   has_many :mou_signatures
   has_many :non_crown_organisation_approvals
+  has_one :organisation_classification
   has_one :active_non_crown_approval, -> { where(revoked_at: nil) },
     class_name: "NonCrownOrganisationApproval"
 
+  # Classifications come from documented institutional evidence, not
+  # technical account permissions or historic Forms agreement records.
+  def crown_body?
+    organisation_classification&.crown? == true
+  end
+
+  def non_crown_body?
+    organisation_classification&.non_crown? == true
+  end
+
   def non_crown_participant?
-    non_crown_organisation_approvals.exists?
+    non_crown_body? || non_crown_organisation_approvals.exists?
+  end
+
+  def current_crown_agreement?
+    crown_body? &&
+      mou_signatures.crown.where(
+        accepted_document_version: MouSignature::CURRENT_CROWN_EDITION
+      ).exists?
+  end
+
+  def authorised_to_publish_forms?
+    return false if closed?
+
+    if crown_body?
+      slug == "government-digital-service" || current_crown_agreement?
+    elsif non_crown_body?
+      current_non_crown_agreement?
+    else
+      false
+    end
   end
 
   def current_non_crown_agreement?
-    active_non_crown_approval&.active? &&
+    non_crown_body? && active_non_crown_approval&.active? &&
       mou_signatures.non_crown.where(
         accepted_document_version: MouSignature::CURRENT_NON_CROWN_EDITION,
         non_crown_organisation_approval_id: active_non_crown_approval.id
