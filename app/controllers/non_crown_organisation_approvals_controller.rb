@@ -37,8 +37,10 @@ class NonCrownOrganisationApprovalsController < WebController
     )
     redirect_to organisation_path(@approval.organisation),
                 notice: "Non-Crown authorisation revoked; #{archived_form_ids.size} live forms archived"
+  rescue ActiveRecord::RecordNotFound
+    head :not_found
   rescue ArgumentError, Date::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved,
-         ActiveRecord::RecordNotFound, AASM::InvalidTransition
+         AASM::InvalidTransition
     redirect_to organisation_path(@approval.organisation),
                 alert: "Approval not revoked. Check the decision details and live-form archival status."
   end
