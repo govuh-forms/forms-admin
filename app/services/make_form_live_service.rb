@@ -62,7 +62,19 @@ private
   # A form cannot become live after its approval has been revoked.
   def with_organisation_publication_authorisation
     organisation = @current_form.group&.organisation
-    return yield unless organisation&.non_crown_participant?
+    raise ActiveRecord::RecordNotSaved, "Organisation classification required" unless organisation
+
+    if organisation.crown_body?
+      unless organisation.authorised_to_publish_forms?
+        raise ActiveRecord::RecordNotSaved, "Current Crown memorandum required"
+      end
+
+      return yield
+    end
+
+    unless organisation.non_crown_body?
+      raise ActiveRecord::RecordNotSaved, "Verified organisation classification required"
+    end
 
     approval = organisation.active_non_crown_approval
     unless approval
