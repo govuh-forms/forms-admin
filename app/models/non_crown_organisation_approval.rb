@@ -62,7 +62,7 @@ private
 
   def eligible_recording
     unless recorded_by&.super_admin? && recorded_by.has_access? &&
-        !recorded_by.disabled? && organisation && !organisation.closed? &&
+        !recorded_by.disabled? && organisation && organisation.non_crown_body? && !organisation.closed? &&
         organisation.slug != "government-digital-service"
       errors.add(:base, "An authorised platform administrator must record an existing institutional decision")
     end
