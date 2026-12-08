@@ -95,5 +95,30 @@ RSpec.describe "Non-Crown Forms participation lifecycle", type: :model do
       expect(first_signature.reload.non_crown_organisation_approval_id).to eq(first_approval.id)
       expect(renewed_signature.non_crown_organisation_approval_id).to eq(renewed_approval.id)
     end
+    it "archives an already-published form when participation is revoked" do
+      approval = approve_participation("QA-APPROVAL-LIVE-001")
+      accept_agreement(approval)
+      group = create(:group, organisation:, creator: signatory)
+      form = create(:form, :live)
+      GroupForm.create!(form:, group:)
+
+      expect(form.reload.has_live_version).to be(true)
+      expect(FormDocument.where(form:, tag: "live")).to exist
+
+      archived_ids = approval.revoke!(
+        actor: recording_admin,
+        reason: "QA institution withdrew participation",
+        authority_reference: "QA-REVOCATION-LIVE-001",
+        authorising_officer_name: "QA institutional officer",
+        decided_on: Date.current.iso8601,
+      )
+
+      expect(archived_ids).to include(form.id)
+      expect(form.reload).to be_archived
+      expect(FormDocument.where(form:, tag: "live")).not_to exist
+      expect(FormDocument.where(form:, tag: "archived")).to exist
+      expect(organisation.reload.authorised_to_publish_forms?).to be(false)
+    end
+
   end
 end
