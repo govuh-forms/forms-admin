@@ -10,9 +10,6 @@ class CreateNonCrownOrganisationApprovals < ActiveRecord::Migration[8.1]
       t.date :approved_on, null: false
       t.datetime :revoked_at
       t.text :revocation_reason
-      t.string :revocation_authority_reference, limit: 500
-      t.string :revocation_authorising_officer_name, limit: 180
-      t.date :revocation_decided_on
       t.timestamps
     end
 
@@ -20,7 +17,7 @@ class CreateNonCrownOrganisationApprovals < ActiveRecord::Migration[8.1]
       unique: true, where: "revoked_at IS NULL",
       name: "index_current_non_crown_approval_by_organisation"
     add_check_constraint :non_crown_organisation_approvals,
-      "(revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL AND revocation_authority_reference IS NULL AND revocation_authorising_officer_name IS NULL AND revocation_decided_on IS NULL) OR (revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND revocation_reason IS NOT NULL AND length(trim(revocation_reason)) > 0 AND revocation_authority_reference IS NOT NULL AND length(trim(revocation_authority_reference)) >= 6 AND revocation_authorising_officer_name IS NOT NULL AND length(trim(revocation_authorising_officer_name)) > 0 AND revocation_decided_on IS NOT NULL)",
+      "(revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL) OR (revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND length(trim(revocation_reason)) > 0)",
       name: "non_crown_approvals_complete_revocation"
   end
   def down
