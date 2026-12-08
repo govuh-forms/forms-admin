@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_14_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_032000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -391,6 +391,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_14_120000) do
     t.index ["access_token_digest"], name: "index_support_enquiries_on_access_token_digest", unique: true
     t.index ["reference"], name: "index_support_enquiries_on_reference", unique: true
     t.index ["status", "created_at"], name: "index_support_enquiries_on_status_and_created_at"
+    t.check_constraint "category::text = ANY (ARRAY['using_forms'::character varying, 'about_forms'::character varying]::text[])", name: "forms_support_enquiries_valid_category"
+    t.check_constraint "length(TRIM(BOTH FROM COALESCE(contact_email, ''::character varying))) > 0 OR length(TRIM(BOTH FROM COALESCE(discord_contact, ''::character varying))) > 0", name: "forms_support_enquiries_contact_required"
+    t.check_constraint "status::text = ANY (ARRAY['open'::character varying, 'in_progress'::character varying, 'answered'::character varying, 'closed'::character varying]::text[])", name: "forms_support_enquiries_valid_status"
   end
 
   create_table "users", force: :cascade do |t|
