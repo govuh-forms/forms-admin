@@ -33,9 +33,6 @@ class GroupPolicy < ApplicationPolicy
 
   def upgrade?
     return false unless organisation_admin_or_super_admin?
-    return false unless record.organisation.crown_body? || record.organisation.non_crown_body?
-    return true unless Settings.features.organisation_agreement.enabled
-
     record.organisation.authorised_to_publish_forms?
   end
 
