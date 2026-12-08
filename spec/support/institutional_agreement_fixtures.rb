@@ -26,7 +26,9 @@ module InstitutionalAgreementFixtures
 
     approval = nil
     if kind == :non_crown
-      approval = organisation.active_non_crown_approval
+      # Reload the association after earlier approvals: Active Record may still
+      # have cached the absence of an approval from the first call.
+      approval = organisation.reload.active_non_crown_approval
       if approval && renew
         approval.revoke!(
           actor: recorder,
