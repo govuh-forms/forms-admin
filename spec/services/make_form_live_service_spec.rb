@@ -69,7 +69,7 @@ describe MakeFormLiveService do
             form_name: live_form_document.content["name"],
             creator_name: current_user.name,
             creator_email: current_user.email,
-          ).and_call_original
+          ).and_return(double("delivery", deliver_now: true))
 
           make_form_live_service.make_live
         end
