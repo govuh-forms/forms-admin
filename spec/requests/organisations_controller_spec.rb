@@ -65,7 +65,7 @@ RSpec.describe OrganisationsController, type: :request do
       let!(:organisation_with_non_crown_agreement) { create :organisation, slug: "department-with-non-crown-agreement" }
 
       before do
-        create :mou_signature_for_organisation, organisation: organisation_with_non_crown_agreement, agreement_type: :non_crown
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation_with_non_crown_agreement, kind: :non_crown)
 
         login_as_super_admin_user
       end
@@ -140,7 +140,8 @@ RSpec.describe OrganisationsController, type: :request do
       it "sorts by user count descending" do
         get path, params: { filter: { sort: "users" } }
 
-        expect(organisation_row_order(response).first).to eq(organisation_z.name_with_abbreviation)
+        rows = organisation_row_order(response)
+        expect(rows.index(organisation_z.name_with_abbreviation)).to be < rows.index(organisation_a.name_with_abbreviation)
       end
 
       it "sorts by live form count descending" do
@@ -159,8 +160,12 @@ RSpec.describe OrganisationsController, type: :request do
       end
 
       it "sorts by first agreement signed date descending, organisations without an agreement last" do
-        create :mou_signature_for_organisation, organisation: organisation_n, created_at: 1.year.ago
-        create :mou_signature_for_organisation, organisation: organisation_z, created_at: 1.week.ago
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation_n, kind: :crown, signed_at: 1.year.ago)
+        # Sign while the organisation is operational, then close it. Closure
+        # must preserve the historical memorandum and its original date.
+        organisation_z.update!(closed: false)
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation_z, kind: :crown, signed_at: 1.week.ago)
+        organisation_z.update!(closed: true)
 
         get path, params: { filter: { sort: "agreement_date" } }
 

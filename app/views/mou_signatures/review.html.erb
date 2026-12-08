@@ -7,6 +7,6 @@
     <p class="govuk-body">Organisation being reviewed: <strong><%= @organisation.name %></strong></p>
     <p class="govuk-body"><%= govuk_link_to "Review your MOU delegations", mou_delegations_path %></p>
 
-    <%= render "mou_version_current" %>
+    <%= render(@agreement_type == :crown ? "mou_version_current" : "non_crown_agreement_version_current") %>
   </div>
 </div>

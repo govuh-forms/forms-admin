@@ -1,227 +1,193 @@
 require "rails_helper"
 
 RSpec.describe MouSignaturesController, type: :request do
-  before do
-    login_as_standard_user
+  let!(:organisation) { create(:organisation, slug: "qa-agreement-organisation") }
+  let!(:recording_admin) { create(:user, organisation:, role: :super_admin, has_access: true) }
+  let!(:signatory) { create(:user, organisation:, role: :organisation_admin, has_access: true) }
+  let(:acceptance_params) do
+    {
+      mou_signature: {
+        agreed: "1",
+        authority_confirmed: "1",
+        signatory_capacity: "QA authorised organisation administrator",
+      },
+    }
   end
 
-  context "when the URL is for the crown MOU" do
-    context "when the user has not signed the memorandum of understanding" do
-      describe "#show" do
-        it "redirects to the new route" do
-          get mou_signature_url
-          expect(response).to redirect_to(new_mou_signature_url)
-          expect(assigns(:agreement_type)).to eq(:crown)
-        end
-      end
+  before { login_as(signatory) }
 
-      describe "#new" do
-        it "returns http success" do
-          get new_mou_signature_url
-          expect(response).to have_http_status(:success)
-          expect(assigns(:agreement_type)).to eq(:crown)
-        end
-      end
+  def classify_organisation!(status)
+    OrganisationClassification.create!(
+      organisation:,
+      recorded_by: recording_admin,
+      status:,
+      authority_reference: "QA-STATUS-#{organisation.id}",
+      authorising_officer_name: "QA institutional verifier",
+      effective_on: Date.current,
+      evidence_checked: "1",
+    )
+  end
 
-      describe "#confirmation" do
-        it "redirects to new_mou_signature_url" do
-          get confirmation_mou_signature_url
-          expect(response).to redirect_to(new_mou_signature_url)
-          expect(assigns(:agreement_type)).to eq(:crown)
-        end
-      end
+  def approve_non_crown!
+    NonCrownOrganisationApproval.create!(
+      organisation:,
+      recorded_by: recording_admin,
+      authority_reference: "QA-APPROVAL-#{organisation.id}-#{SecureRandom.hex(4)}",
+      authorising_officer_name: "QA institutional officer",
+      authority_scope: "QA permission to test non-Crown agreement acceptance",
+      approved_on: Date.current,
+      authority_confirmed: "1",
+    )
+  end
 
-      describe "#create" do
-        let(:params) do
-          {
-            mou_signature: {
-              agreed: "1",
-            },
-          }
-        end
-
-        it "creates an MouSignature" do
-          expect { post(mou_signature_url, params:) }
-            .to change(MouSignature, :count).by(1)
-
-          mou_signature = MouSignature.last
-          expect(mou_signature.user).to eq(standard_user)
-          expect(mou_signature.organisation).to eq(standard_user.organisation)
-          expect(mou_signature.agreement_type).to eq("crown")
-        end
-
-        it "redirects to the confirmation page" do
-          post(mou_signature_url, params:)
-          expect(response).to redirect_to(confirmation_mou_signature_url)
-        end
-      end
+  context "when Crown status is unverified" do
+    it "shows the verified-status requirement rather than a memorandum" do
+      get mou_signature_url
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Crown organisation status not verified")
     end
 
-    context "when the user has already signed the memorandum of understanding" do
-      before do
-        create(:mou_signature, user: standard_user, organisation: standard_user.organisation, agreement_type: :crown)
-      end
+    it "does not accept an unsigned or unclassified Crown memorandum" do
+      expect { post mou_signature_url, params: acceptance_params }.not_to change(MouSignature, :count)
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
 
-      describe "#show" do
-        it "returns http success" do
-          get mou_signature_url
-          expect(response).to have_http_status(:success)
-        end
-      end
+  context "when the organisation has verified Crown status" do
+    before { classify_organisation!(:crown) }
 
-      describe "#new" do
-        it "redirects to the show page" do
-          get new_mou_signature_url
-          expect(response).to redirect_to(mou_signature_url)
-        end
-      end
-
-      describe "#confirmation" do
-        it "redirects to the show page" do
-          get confirmation_mou_signature_url
-          expect(response).to have_http_status(:success)
-        end
-      end
-
-      describe "#create" do
-        it "redirects to the show page" do
-          post mou_signature_url, params: {
-            mou_signature: {
-              agreed: "1",
-            },
-          }
-          expect(response).to have_http_status(:unprocessable_content)
-        end
-      end
+    it "redirects the first show to the acceptance page" do
+      get mou_signature_url
+      expect(response).to redirect_to(new_mou_signature_url)
     end
 
-    context "when the user has already signed a non-crown agreement" do
-      before do
-        create(:mou_signature, user: standard_user, organisation: standard_user.organisation, agreement_type: :non_crown)
+    it "renders the memorandum for an authorised organisation administrator" do
+      get new_mou_signature_url
+      expect(response).to have_http_status(:ok)
+      expect(assigns(:agreement_type)).to eq(:crown)
+    end
+
+    it "does not show a confirmation before acceptance" do
+      get confirmation_mou_signature_url
+      expect(response).to redirect_to(new_mou_signature_url)
+    end
+
+    it "records current Crown acceptance with the signed edition and signatory" do
+      expect { post mou_signature_url, params: acceptance_params }.to change(MouSignature, :count).by(1)
+      expect(response).to redirect_to(confirmation_mou_signature_url)
+
+      record = organisation.mou_signatures.crown.last
+      expect(record.user).to eq(signatory)
+      expect(record.accepted_document_version).to eq(MouSignature::CURRENT_CROWN_EDITION)
+      expect(record.document_sha256).to eq(MouSignature.current_crown_document_sha256)
+    end
+
+    it "rejects an incomplete consent or authority declaration" do
+      expect { post mou_signature_url, params: { mou_signature: { agreed: "1" } } }.not_to change(MouSignature, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    context "with the current Crown memorandum already accepted" do
+      before { post mou_signature_url, params: acceptance_params }
+
+      it "displays the existing agreement" do
+        get mou_signature_url
+        expect(response).to have_http_status(:ok)
       end
 
-      describe "#show" do
-        it "redirects to the non-crown agreement page" do
-          get mou_signature_url
-          expect(response).to redirect_to(non_crown_agreement_signature_url)
-        end
+      it "does not offer another acceptance of the same edition" do
+        get new_mou_signature_url
+        expect(response).to redirect_to(mou_signature_url)
       end
 
-      describe "#new" do
-        it "redirects to the non-crown agreement page" do
-          get new_mou_signature_url
-          expect(response).to redirect_to(non_crown_agreement_signature_url)
-        end
+      it "shows the signatory's confirmation" do
+        get confirmation_mou_signature_url
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "preserves one agreement when acceptance is submitted twice" do
+        expect { post mou_signature_url, params: acceptance_params }.not_to change(MouSignature, :count)
+        expect(response).to redirect_to(mou_signature_url)
       end
     end
   end
 
-  context "when the URL is for the non-crown agreement" do
-    context "when the user has not signed the agreement" do
-      describe "#show" do
-        it "redirects to the new route" do
-          get non_crown_agreement_signature_url
-          expect(response).to redirect_to(new_non_crown_agreement_signature_url)
-          expect(assigns(:agreement_type)).to eq(:non_crown)
-        end
-      end
+  context "when an organisation is verified as non-Crown" do
+    before { classify_organisation!(:non_crown) }
 
-      describe "#new" do
-        it "returns http success" do
-          get new_non_crown_agreement_signature_url
-          expect(response).to have_http_status(:success)
-          expect(assigns(:agreement_type)).to eq(:non_crown)
-        end
-      end
-
-      describe "#confirmation" do
-        it "redirects to new path" do
-          get confirmation_non_crown_agreement_signature_url
-          expect(response).to redirect_to(new_non_crown_agreement_signature_url)
-          expect(assigns(:agreement_type)).to eq(:non_crown)
-        end
-      end
-
-      describe "#create" do
-        let(:params) do
-          {
-            mou_signature: {
-              agreed: "1",
-            },
-          }
-        end
-
-        it "creates an MouSignature" do
-          expect { post(non_crown_agreement_signature_url, params:) }
-            .to change(MouSignature, :count).by(1)
-
-          mou_signature = MouSignature.last
-          expect(mou_signature.user).to eq(standard_user)
-          expect(mou_signature.organisation).to eq(standard_user.organisation)
-          expect(mou_signature.agreement_type).to eq("non_crown")
-        end
-
-        it "redirects to the confirmation page" do
-          post(non_crown_agreement_signature_url, params:)
-          expect(response).to redirect_to(confirmation_non_crown_agreement_signature_url)
-        end
-      end
+    it "does not offer the Crown memorandum" do
+      get mou_signature_url
+      expect(response.body).to include("Crown organisation status not verified")
     end
 
-    context "when the user has already signed the agreement" do
-      before do
-        create(:mou_signature, user: standard_user, organisation: standard_user.organisation, agreement_type: :non_crown)
+    it "shows the participation requirement before approval" do
+      get non_crown_agreement_signature_url
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Non-Crown organisation approval required")
+    end
+
+    it "rejects non-Crown signature without a recorded approval" do
+      expect { post non_crown_agreement_signature_url, params: acceptance_params }.not_to change(MouSignature, :count)
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    context "after participation is approved" do
+      let!(:approval) { approve_non_crown! }
+
+      it "redirects the first agreement view to new acceptance" do
+        get non_crown_agreement_signature_url
+        expect(response).to redirect_to(new_non_crown_agreement_signature_url)
       end
 
-      describe "#show" do
-        it "returns http success" do
+      it "renders the non-Crown agreement for an authorised signatory" do
+        get new_non_crown_agreement_signature_url
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "records acceptance against the precise approval period" do
+        expect { post non_crown_agreement_signature_url, params: acceptance_params }.to change(MouSignature, :count).by(1)
+        expect(response).to redirect_to(confirmation_non_crown_agreement_signature_url)
+        record = organisation.mou_signatures.non_crown.last
+        expect(record.user).to eq(signatory)
+        expect(record.non_crown_organisation_approval).to eq(approval)
+      end
+
+      it "rejects an incomplete agreement declaration" do
+        expect { post non_crown_agreement_signature_url, params: { mou_signature: { agreed: "1" } } }.not_to change(MouSignature, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "does not let an ordinary organisation user accept the agreement" do
+        logout
+        login_as(create(:user, organisation:, role: :standard))
+        expect { post non_crown_agreement_signature_url, params: acceptance_params }.not_to change(MouSignature, :count)
+        expect(response).to have_http_status(:forbidden)
+      end
+
+      context "after the non-Crown agreement is accepted" do
+        before { post non_crown_agreement_signature_url, params: acceptance_params }
+
+        it "shows the accepted agreement" do
           get non_crown_agreement_signature_url
-          expect(response).to have_http_status(:success)
+          expect(response).to have_http_status(:ok)
         end
-      end
 
-      describe "#new" do
-        it "redirects to the show page" do
-          get new_non_crown_agreement_signature_url
+        it "preserves the current signature when submitted again" do
+          expect { post non_crown_agreement_signature_url, params: acceptance_params }.not_to change(MouSignature, :count)
           expect(response).to redirect_to(non_crown_agreement_signature_url)
         end
-      end
 
-      describe "#confirmation" do
-        it "redirects to the show page" do
-          get confirmation_non_crown_agreement_signature_url
-          expect(response).to have_http_status(:success)
-        end
-      end
-
-      describe "#create" do
-        it "redirects to the show page" do
-          post non_crown_agreement_signature_url, params: {
-            mou_signature: {
-              agreed: "1",
-            },
-          }
-          expect(response).to have_http_status(:unprocessable_content)
-        end
-      end
-    end
-
-    context "when the user has already signed a crown MOU" do
-      before do
-        create(:mou_signature, user: standard_user, organisation: standard_user.organisation, agreement_type: :crown)
-      end
-
-      describe "#show" do
-        it "redirects to the crown MOU page" do
-          get non_crown_agreement_signature_url
-          expect(response).to redirect_to(mou_signature_url)
-        end
-      end
-
-      describe "#new" do
-        it "redirects to the crown MOU page" do
-          get new_non_crown_agreement_signature_url
-          expect(response).to redirect_to(mou_signature_url)
+        it "does not accept another signature after the approval is revoked" do
+          approval.revoke!(
+            actor: recording_admin,
+            reason: "QA institutional withdrawal",
+            authority_reference: "QA-REVOCATION-#{organisation.id}",
+            authorising_officer_name: "QA institutional verifier",
+            decided_on: Date.current.iso8601,
+          )
+          expect { post non_crown_agreement_signature_url, params: acceptance_params }.not_to change(MouSignature, :count)
+          expect(response).to have_http_status(:forbidden)
+          expect(organisation.mou_signatures.non_crown.count).to eq(1)
         end
       end
     end

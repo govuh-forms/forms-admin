@@ -26,6 +26,17 @@
       <%= t("page_titles.group_index") %>
     </h1>
 
+    <% if @organisation.present? && @organisation == @current_user.organisation && @current_user.organisation_admin? && @organisation.non_crown_participant? && !@organisation.current_non_crown_agreement? %>
+      <div class="govuk-inset-text">
+        <% if @organisation.active_non_crown_approval&.active? %>
+          GOV.UH Forms requires an authorised representative to accept the current non-Crown agreement before this organisation can publish forms.
+          <%= govuk_link_to "Review and accept the non-Crown agreement", new_non_crown_agreement_signature_path %>
+        <% else %>
+          This organisation's GOV.UH Forms participation approval is not active. Contact GOV.UH Forms support about reinstatement.
+        <% end %>
+      </div>
+    <% end %>
+
     <% if @current_user.super_admin? %>
       <div class="govuk-!-margin-bottom-4">
         <%= form_with(model: @search_input, scope: :search, url: groups_path, method: 'get', local: true) do |f| %>

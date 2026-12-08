@@ -15,7 +15,7 @@ class MakeFormLiveService
   end
 
   def make_live
-    @current_form.make_live!
+    with_organisation_publication_authorisation { @current_form.make_live! }
 
     if live_form_submission_email_has_changed
       SubmissionEmailMailer.alert_email_change(
@@ -28,10 +28,12 @@ class MakeFormLiveService
   end
 
   def make_language_live
-    if @language == "en"
-      make_english_live
-    else
-      make_welsh_live
+    with_organisation_publication_authorisation do
+      if @language == "en"
+        make_english_live
+      else
+        make_welsh_live
+      end
     end
   end
 
@@ -55,6 +57,38 @@ class MakeFormLiveService
   end
 
 private
+
+  # Hold the same approval lock used by revocation throughout publication.
+  # A form cannot become live after its approval has been revoked.
+  def with_organisation_publication_authorisation
+    organisation = @current_form.group&.organisation
+    raise ActiveRecord::RecordNotSaved, "Organisation classification required" unless organisation
+
+    if organisation.crown_body?
+      unless organisation.authorised_to_publish_forms?
+        raise ActiveRecord::RecordNotSaved, "Current Crown memorandum required"
+      end
+
+      return yield
+    end
+
+    unless organisation.non_crown_body?
+      raise ActiveRecord::RecordNotSaved, "Verified organisation classification required"
+    end
+
+    approval = organisation.active_non_crown_approval
+    unless approval
+      raise ActiveRecord::RecordNotSaved, "Current non-Crown participation approval required"
+    end
+
+    approval.with_lock do
+      unless approval.active? && organisation.current_non_crown_agreement?
+        raise ActiveRecord::RecordNotSaved, "Current non-Crown agreement required"
+      end
+
+      yield
+    end
+  end
 
   def make_english_live
     @current_form.make_english_version_live!

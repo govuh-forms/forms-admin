@@ -6,6 +6,53 @@ class Organisation < ApplicationRecord
   has_many :users
 
   has_many :mou_signatures
+  has_many :non_crown_organisation_approvals
+  has_one :organisation_classification
+  has_one :active_non_crown_approval, -> { where(revoked_at: nil) },
+    class_name: "NonCrownOrganisationApproval"
+
+  # Classifications come from documented institutional evidence, not
+  # technical account permissions or historic Forms agreement records.
+  def crown_body?
+    organisation_classification&.crown? == true
+  end
+
+  def non_crown_body?
+    organisation_classification&.non_crown? == true
+  end
+
+  def non_crown_participant?
+    non_crown_body? || non_crown_organisation_approvals.exists?
+  end
+
+  def current_crown_agreement?
+    crown_body? &&
+      mou_signatures.crown.where(
+        accepted_document_version: MouSignature::CURRENT_CROWN_EDITION
+      ).exists?
+  end
+
+  def authorised_to_publish_forms?
+    return false if closed?
+
+    if crown_body?
+      slug == "government-digital-service" || current_crown_agreement?
+    elsif non_crown_body?
+      current_non_crown_agreement?
+    else
+      false
+    end
+  end
+
+  def current_non_crown_agreement?
+    approval = active_non_crown_approval
+    return false unless non_crown_body? && approval&.active?
+
+    mou_signatures.non_crown.where(
+      accepted_document_version: MouSignature::CURRENT_NON_CROWN_EDITION,
+      non_crown_organisation_approval_id: approval.id
+    ).exists?
+  end
   has_many :organisation_domains, dependent: :destroy
 
   has_many :organisation_brands, dependent: :destroy
@@ -32,15 +79,23 @@ class Organisation < ApplicationRecord
   }
 
   scope :by_agreement_type, lambda { |agreement_type|
+    current_crown = MouSignature.crown.where(
+      accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
+    ).where.not(organisation_id: nil)
+    current_non_crown = MouSignature.non_crown.where(
+      accepted_document_version: MouSignature::CURRENT_NON_CROWN_EDITION,
+    ).where.not(organisation_id: nil)
+    current_agreements = current_crown.or(current_non_crown)
+
     case agreement_type
     when "crown"
-      where(id: MouSignature.crown.where(accepted_document_version: MouSignature::CURRENT_CROWN_EDITION).select(:organisation_id))
+      where(id: current_crown.select(:organisation_id))
     when "non_crown"
-      where(id: MouSignature.non_crown.where.not(accepted_document_version: nil).select(:organisation_id))
+      where(id: current_non_crown.select(:organisation_id))
     when "signed"
-      where(id: MouSignature.where(accepted_document_version: MouSignature::CURRENT_CROWN_EDITION).select(:organisation_id))
+      where(id: current_agreements.select(:organisation_id))
     when "none"
-      where.not(id: MouSignature.where(accepted_document_version: MouSignature::CURRENT_CROWN_EDITION).select(:organisation_id))
+      where.not(id: current_agreements.select(:organisation_id))
     end
   }
 

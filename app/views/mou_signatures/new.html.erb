@@ -25,7 +25,7 @@
 
       <%= f.govuk_text_field :signatory_capacity, label: { text: "Your official capacity or authority to accept for this organisation" }, hint: { text: "For example, your job title or delegated capacity" } %>
       <%= f.govuk_check_box :authority_confirmed, "1", "0", multiple: false, label: { text: "I confirm that I have authority to accept this agreement on behalf of my organisation" } %>
-      <%= f.govuk_submit "Accept memorandum for my organisation" %>
+      <%= f.govuk_submit(@agreement_type == :crown ? "Accept memorandum for my organisation" : "Accept agreement for my organisation") %>
     <% end %>
   </div>
 </div>

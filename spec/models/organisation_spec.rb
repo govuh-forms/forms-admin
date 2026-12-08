@@ -116,7 +116,7 @@ RSpec.describe Organisation, type: :model do
       let!(:organisation_without_agreement) { create :organisation, slug: "org-without-agreement" }
 
       before do
-        create :mou_signature_for_organisation, organisation: organisation_with_non_crown_agreement, agreement_type: :non_crown
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation_with_non_crown_agreement, kind: :non_crown)
       end
 
       it "returns organisations with a Crown MOU when crown" do
@@ -235,8 +235,8 @@ RSpec.describe Organisation, type: :model do
       let!(:organisation_without_agreement) { create :organisation, slug: "org-without-agreement" }
 
       before do
-        create :mou_signature_for_organisation, organisation: organisation_signed_last_week, created_at: 1.week.ago
-        create :mou_signature_for_organisation, organisation: organisation_signed_last_year, agreement_type: :non_crown, created_at: 1.year.ago
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation_signed_last_week, kind: :crown, signed_at: 1.week.ago)
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation_signed_last_year, kind: :non_crown, signed_at: 1.year.ago)
       end
 
       it "orders organisations by first agreement signed, newest first, without an agreement last" do
@@ -248,7 +248,7 @@ RSpec.describe Organisation, type: :model do
       end
 
       it "uses the earliest signature when an organisation has more than one" do
-        create :mou_signature_for_organisation, organisation: organisation_signed_last_year, created_at: 1.day.ago
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation_signed_last_year, kind: :non_crown, signed_at: Time.current, renew: true)
 
         expect(described_class.order_by_first_agreement_date).to eq [
           organisation_signed_last_week,
@@ -260,10 +260,11 @@ RSpec.describe Organisation, type: :model do
   end
 
   describe "#admin_users" do
-    let(:organisation) { create :organisation, :with_signed_mou }
+    let(:organisation) { create :organisation }
     let!(:org_admin) { create :organisation_admin_user, organisation: }
 
     before do
+      InstitutionalAgreementFixtures.record_current_agreement!(organisation, kind: :crown)
       create :organisation_admin_user, organisation:, has_access: false
       create :user, organisation:
     end

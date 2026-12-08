@@ -60,7 +60,8 @@
           row.with_cell(header: true, text: t("organisations.index.table_headings.users"), numeric: true)
           row.with_cell(header: true, text: t("organisations.index.table_headings.live_forms"), numeric: true)
           row.with_cell(header: true, text: t("organisations.index.table_headings.draft_forms"), numeric: true)
-          row.with_cell(header: true, text: t("organisations.index.table_headings.agreement_type"))
+          row.with_cell(header: true, text: "Verified institutional status")
+          row.with_cell(header: true, text: "Recorded agreement")
         end
       end %>
 
@@ -73,6 +74,8 @@
             row.with_cell(text: @user_counts.fetch(organisation.id, 0).to_s, numeric: true)
             row.with_cell(text: @live_form_counts.fetch(organisation.id, 0).to_s, numeric: true)
             row.with_cell(text: @draft_form_counts.fetch(organisation.id, 0).to_s, numeric: true)
+            status = @classification_statuses[organisation.id]
+            row.with_cell(text: status == "crown" ? "Crown" : (status == "non_crown" ? "Non-Crown" : "Not verified"))
             agreement_types = @agreement_types.fetch(organisation.id, [])
             if agreement_types.any?
               row.with_cell(text: agreement_types.map { |agreement_type| t("mou_signatures.agreement_type.#{agreement_type}") }.join(", "))

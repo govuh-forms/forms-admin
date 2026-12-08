@@ -1,22 +1,24 @@
 class GroupPolicy < ApplicationPolicy
   def new?
-    true
+    non_crown_access_allowed?
   end
   alias_method :create?, :new?
 
   def show?
-    organisation_admin_or_super_admin? || user.groups.include?(record)
+    return true if user.super_admin?
+    non_crown_access_allowed? && (organisation_admin_or_super_admin? || user.groups.include?(record))
   end
 
   def edit?
-    organisation_admin_or_super_admin? || group_admin?
+    return true if user.super_admin?
+    non_crown_access_allowed? && (organisation_admin_or_super_admin? || group_admin?)
   end
 
   alias_method :update?, :edit?
   alias_method :add_editor?, :edit?
 
   def move?
-    user.super_admin?
+    user.super_admin? && non_crown_access_allowed?
   end
 
   def manage_feature_flags?
@@ -24,35 +26,34 @@ class GroupPolicy < ApplicationPolicy
   end
 
   def delete?
-    organisation_admin_or_super_admin?
+    user.super_admin? || (non_crown_access_allowed? && organisation_admin_or_super_admin?)
   end
 
   alias_method :destroy?, :delete?
 
   def upgrade?
     return false unless organisation_admin_or_super_admin?
-    return true unless Settings.features.organisation_agreement.enabled
-    return true if record.organisation.slug == "government-digital-service"
-
-    record.organisation.mou_signatures.where(
-      agreement_type: :crown,
-      accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
-    ).exists?
+    record.organisation.authorised_to_publish_forms?
   end
 
   def add_group_admin?
-    organisation_admin_or_super_admin?
+    user.super_admin? || (non_crown_access_allowed? && organisation_admin_or_super_admin?)
   end
 
   def request_upgrade?
-    group_admin? && !record.active? && record.organisation.admin_users.present?
+    non_crown_access_allowed? && group_admin? && !record.active? && record.organisation.admin_users.present?
   end
 
   def review_upgrade?
-    organisation_admin_or_super_admin? && record.upgrade_requested?
+    upgrade? && record.upgrade_requested?
   end
 
 private
+
+  def non_crown_access_allowed?
+    org = record.respond_to?(:organisation) ? record.organisation : nil
+    !org&.non_crown_participant? || org.current_non_crown_agreement?
+  end
 
   def organisation_admin_or_super_admin?
     user.super_admin? || user.is_organisations_admin?(record.organisation)

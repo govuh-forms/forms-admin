@@ -109,11 +109,7 @@ class User < ApplicationRecord
   end
 
   def has_signed_current_organisation_mou?
-    return false unless organisation
-
-    mou_signatures.where(organisation:,
-                         agreement_type: :crown,
-                         accepted_document_version: MouSignature::CURRENT_CROWN_EDITION).exists?
+    current_organisation_agreement_scope.where(user: self).exists?
   end
 
   def organisation_restricted_access?
@@ -123,9 +119,7 @@ class User < ApplicationRecord
   end
 
   def current_organisation_mou_signature
-    mou_signatures.find_by(organisation:,
-                           agreement_type: :crown,
-                           accepted_document_version: MouSignature::CURRENT_CROWN_EDITION)
+    current_organisation_agreement_scope.find_by(user: self)
   end
 
   def can_administer_org?(org)
@@ -141,11 +135,33 @@ class User < ApplicationRecord
   end
 
   def current_org_has_mou?
-    organisation.present? &&
-      organisation.mou_signatures.where(
-        agreement_type: :crown,
-        accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
-      ).exists?
+    current_organisation_agreement_scope.exists?
+  end
+
+  def current_organisation_agreement_scope
+    return MouSignature.none unless organisation
+    return MouSignature.none unless organisation.crown_body? || organisation.non_crown_body?
+
+    type, edition = organisation_agreement_type_and_edition
+    scope = MouSignature.where(organisation:, agreement_type: type,
+                               accepted_document_version: edition)
+    if type == :non_crown
+      approval = organisation.active_non_crown_approval
+      return MouSignature.none unless approval&.active?
+
+      scope = scope.where(non_crown_organisation_approval_id: approval.id)
+    end
+    scope
+  end
+
+  def organisation_agreement_type_and_edition
+    if organisation&.non_crown_body?
+      [:non_crown, MouSignature::CURRENT_NON_CROWN_EDITION]
+    elsif organisation&.crown_body?
+      [:crown, MouSignature::CURRENT_CROWN_EDITION]
+    else
+      [nil, nil]
+    end
   end
 
   def collect_analytics?

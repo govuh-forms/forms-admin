@@ -4,7 +4,8 @@ class MouSignaturesController < WebController
   before_action :require_authorised_signatory, only: :create
 
   def show
-    return redirect_to new_non_crown_agreement_signature_path if @agreement_type == :non_crown
+    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
+    return render :non_crown_pending if @agreement_type == :non_crown && !non_crown_eligible?
 
     @mou_signature = current_organisation_agreement
     return redirect_to new_path if @mou_signature.nil?
@@ -13,14 +14,13 @@ class MouSignaturesController < WebController
   end
 
   def new
-    return render :non_crown_pending if @agreement_type == :non_crown
-    return redirect_to show_path if already_signed?
+    return render :non_crown_pending if @agreement_type == :non_crown && !non_crown_eligible?
 
     @delegation_targets = MouDelegation.currently_valid
       .where(user: current_user)
       .joins(:organisation)
       .includes(:organisation)
-      .order("organisations.name") if current_user.has_access?
+      .order("organisations.name") if @agreement_type == :crown && current_user.has_access?
 
     # Keep the existing route. Delegated signatories choose the participating
     # organisation before a request is associated with it; no group switching
@@ -31,24 +31,35 @@ class MouSignaturesController < WebController
       return
     end
 
+    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
+    return redirect_to show_path if already_signed?
+
     @mou_signature = MouSignature.new(organisation: @organisation)
     render :review unless authorised_signatory?
   end
 
   def create
-    return head :forbidden if @agreement_type == :non_crown
+    return head :forbidden if @agreement_type == :non_crown && !non_crown_eligible?
+    return head :forbidden if @agreement_type == :crown && !crown_eligible?
     return redirect_to show_path if already_signed?
 
     @mou_signature = MouSignature.new(mou_signature_params)
     @mou_signature.user = current_user
     @mou_signature.organisation = @organisation
     @mou_signature.mou_delegation = @delegation
-    @mou_signature.agreement_type = :crown
-    @mou_signature.accepted_document_version = MouSignature::CURRENT_CROWN_EDITION
-    @mou_signature.document_sha256 = MouSignature.current_crown_document_sha256
+    @mou_signature.non_crown_organisation_approval = @organisation.active_non_crown_approval if @agreement_type == :non_crown
+    @mou_signature.agreement_type = @agreement_type
+    if @agreement_type == :crown
+      @mou_signature.accepted_document_version = MouSignature::CURRENT_CROWN_EDITION
+      @mou_signature.document_sha256 = MouSignature.current_crown_document_sha256
+    else
+      @mou_signature.accepted_document_version = MouSignature::CURRENT_NON_CROWN_EDITION
+      @mou_signature.document_sha256 = MouSignature.current_non_crown_document_sha256
+    end
 
     recorded = MouSignature.transaction do
       @delegation&.lock!
+      @mou_signature.non_crown_organisation_approval&.lock!
       @mou_signature.save
     end
 
@@ -63,7 +74,8 @@ class MouSignaturesController < WebController
   end
 
   def confirmation
-    return redirect_to new_non_crown_agreement_signature_path if @agreement_type == :non_crown
+    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
+    return render :non_crown_pending if @agreement_type == :non_crown && !non_crown_eligible?
 
     record = current_organisation_agreement
     return redirect_to new_path if record.nil?
@@ -82,11 +94,23 @@ class MouSignaturesController < WebController
   end
 
   def current_organisation_agreement
-    MouSignature.find_by(
+    edition = @agreement_type == :crown ? MouSignature::CURRENT_CROWN_EDITION : MouSignature::CURRENT_NON_CROWN_EDITION
+    scope = MouSignature.where(
       organisation: @organisation,
-      agreement_type: :crown,
-      accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
+      agreement_type: @agreement_type,
+      accepted_document_version: edition
     )
+    scope = scope.where(non_crown_organisation_approval_id: @organisation.active_non_crown_approval&.id) if @agreement_type == :non_crown
+    scope.first
+  end
+
+  def non_crown_eligible?
+    @organisation&.non_crown_body? &&
+      @organisation.active_non_crown_approval&.active? && !@organisation.closed?
+  end
+
+  def crown_eligible?
+    @organisation&.crown_body? && !@organisation.closed?
   end
 
   def set_agreement_type
@@ -95,12 +119,12 @@ class MouSignaturesController < WebController
   end
 
   def set_organisation
-    @organisation = if params[:organisation_id].present?
+    @organisation = if @agreement_type == :crown && params[:organisation_id].present?
                       Organisation.find(params[:organisation_id])
                     else
                       current_user.organisation
                     end
-    @delegation = MouDelegation.current_for(user: current_user, organisation: @organisation)
+    @delegation = @agreement_type == :crown ? MouDelegation.current_for(user: current_user, organisation: @organisation) : nil
     @create_path = create_path
   end
 
@@ -108,11 +132,14 @@ class MouSignaturesController < WebController
     current_user.organisation_admin? &&
       current_user.has_access? && !current_user.disabled? &&
       current_user.organisation_id == @organisation&.id &&
-      @organisation.slug != "government-digital-service"
+      @organisation&.slug != "government-digital-service"
   end
 
   def authorised_signatory?
-    !acting_as? && (directly_authorised? || @delegation&.active?)
+    return false if acting_as?
+    return directly_authorised? if @agreement_type == :non_crown
+
+    directly_authorised? || @delegation&.active?
   end
 
   def require_authorised_signatory

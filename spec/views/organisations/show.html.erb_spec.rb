@@ -79,21 +79,21 @@ describe "organisations/show.html.erb" do
       expect(rendered).to have_text(I18n.t("organisations.show.brands.guidance"))
     end
 
-    it "shows the MOU guidance with links to the agreements" do
-      expect(rendered).to have_text("Someone from each organisation needs to agree")
-      expect(rendered).to have_link(mou_signature_url, href: mou_signature_url)
-      expect(rendered).to have_link(non_crown_agreement_signature_url, href: non_crown_agreement_signature_url)
+    it "does not offer agreement acceptance before institutional status is verified" do
+      expect(rendered).to have_text("Not verified")
+      expect(rendered).not_to have_link(mou_signature_url, href: mou_signature_url)
+      expect(rendered).not_to have_link(non_crown_agreement_signature_url, href: non_crown_agreement_signature_url)
     end
 
-    it "shows a fallback for the blank GOV.UK content ID" do
+    it "shows a fallback for the blank GOV.UH content ID" do
       expect(rendered).to have_css(".govuk-summary-list__value", text: I18n.t("organisations.show.not_set"))
     end
   end
 
   describe "available brands" do
     context "when the organisation has no brands" do
-      it "shows the GOV.UK brand with the default tag" do
-        expect(rendered).to have_css("td", text: /GOV\.UK\s+Default/)
+      it "shows the GOV.UH brand with the default tag" do
+        expect(rendered).to have_css("td", text: /GOV\.UH\s+Default/)
       end
 
       it "does not show a make default button" do
@@ -110,8 +110,8 @@ describe "organisations/show.html.erb" do
         end
       end
 
-      it "shows the default tag against the GOV.UK brand" do
-        expect(rendered).to have_css("td", text: /GOV\.UK\s+Default/)
+      it "shows the default tag against the GOV.UH brand" do
+        expect(rendered).to have_css("td", text: /GOV\.UH\s+Default/)
         expect(rendered).to have_css("td", text: /^\s*#{brand.name}\s*$/)
       end
 
@@ -139,7 +139,7 @@ describe "organisations/show.html.erb" do
 
       it "shows the default tag against the default brand only" do
         expect(rendered).to have_css("td", text: /#{brand.name}\s+Default/)
-        expect(rendered).to have_css("td", text: /^\s*GOV\.UK\s*$/)
+        expect(rendered).to have_css("td", text: /^\s*GOV\.UH\s*$/)
       end
 
       it "disables the remove button for the default brand" do
@@ -150,8 +150,8 @@ describe "organisations/show.html.erb" do
         expect(rendered).not_to have_css("form[action='#{organisation_default_brand_path(organisation)}'] input[name='brand_id'][value='#{brand.id}']", visible: :hidden)
       end
 
-      it "shows a make default button for the GOV.UK brand" do
-        expect(rendered).to have_css("form[action='#{organisation_default_brand_path(organisation)}'] button", text: /#{I18n.t('organisations.show.brands.make_default')}\s+GOV\.UK/)
+      it "shows a make default button for the GOV.UH brand" do
+        expect(rendered).to have_css("form[action='#{organisation_default_brand_path(organisation)}'] button", text: /#{I18n.t('organisations.show.brands.make_default')}\s+GOV\.UH/)
       end
 
       it "shows a make default button for the other brand" do

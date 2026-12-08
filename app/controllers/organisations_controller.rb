@@ -18,6 +18,8 @@ class OrganisationsController < WebController
     @draft_form_counts = GroupForm.joins(:group, :form)
                                   .where(groups: { organisation_id: organisation_ids }, forms: { state: "draft" })
                                   .reorder(nil).group("groups.organisation_id").count
+    @classification_statuses = OrganisationClassification.where(organisation_id: organisation_ids)
+                                                        .pluck(:organisation_id, :status).to_h
     @agreement_types = MouSignature.where(organisation_id: organisation_ids, accepted_document_version: MouSignature::CURRENT_CROWN_EDITION)
                                    .distinct
                                    .pluck(:organisation_id, :agreement_type)
