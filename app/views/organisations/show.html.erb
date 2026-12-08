@@ -64,6 +64,16 @@
     <% end %>
 
     <% if Settings.features.organisation_agreement.enabled %>
+    <h2 class="govuk-heading-m">Verified institutional status</h2>
+    <% if (classification = @organisation.organisation_classification) %>
+      <p class="govuk-body"><strong><%= classification.crown? ? "Crown organisation" : "Non-Crown organisation" %></strong>. Source: <%= classification.authority_reference %>. Verified by <%= classification.authorising_officer_name %> (effective <%= l(classification.effective_on, format: :long) %>).</p>
+    <% else %>
+      <p class="govuk-body">Not verified. Acceptance of a new agreement and publication are unavailable until the organisation's status has been established from competent institutional evidence.</p>
+      <% if @current_user.super_admin? && @current_user.has_access? && !@current_user.disabled? %>
+        <p class="govuk-body"><%= govuk_link_to "Record verified institutional status", new_organisation_classification_path(organisation_id: @organisation.id) %></p>
+      <% end %>
+    <% end %>
+    <% if @organisation.non_crown_body? %>
     <h2 class="govuk-heading-m">Non-Crown organisation participation</h2>
     <% if (non_crown_approval = @organisation.active_non_crown_approval)&.active? %>
       <p class="govuk-body">Approved on <%= l(non_crown_approval.approved_on, format: :long) %> under reference <strong><%= non_crown_approval.authority_reference %></strong>. Recorded by <%= non_crown_approval.recorded_by.email %>.</p>
@@ -80,13 +90,14 @@
       <p class="govuk-body">No non-Crown approval recorded.</p>
       <p><%= govuk_link_to "Record an existing institutional approval", new_non_crown_organisation_approval_path(organisation_id: @organisation.id) %></p>
     <% end %>
+    <% end %>
     <h2 class="govuk-heading-m"><%= t("organisations.show.mou_signatures.heading") %></h2>
-    <% current_acceptance = @organisation.non_crown_participant? ? @organisation.current_non_crown_agreement? : @organisation.mou_signatures.any? { |m| m.crown? && m.accepted_document_version == MouSignature::CURRENT_CROWN_EDITION } %>
+    <% current_acceptance = @organisation.authorised_to_publish_forms? %>
     <% if current_acceptance %>
       <p class="govuk-body"><%= @organisation.non_crown_participant? ? "Current non-Crown agreement accepted." : "Current Crown memorandum accepted." %></p>
     <% else %>
-      <p class="govuk-body"><%= @organisation.non_crown_participant? ? "Current non-Crown agreement not accepted." : "Current Crown memorandum not accepted." %></p>
-      <% if @current_user.organisation_admin? && @current_user.organisation_id == @organisation.id %>
+      <p class="govuk-body"><%= @organisation.non_crown_participant? ? "Current non-Crown agreement not accepted." : (@organisation.crown_body? ? "Current Crown memorandum not accepted." : "Classification not verified.") %></p>
+      <% if (@organisation.crown_body? || @organisation.non_crown_body?) && @current_user.organisation_admin? && @current_user.organisation_id == @organisation.id %>
         <p class="govuk-body"><%= govuk_link_to(@organisation.non_crown_participant? ? "Review and accept the non-Crown agreement" : "Review and accept the current Crown memorandum", @organisation.non_crown_participant? ? new_non_crown_agreement_signature_path : new_mou_signature_path) %></p>
       <% end %>
     <% end %>
@@ -121,12 +132,13 @@
     <% else %>
       <p class="govuk-body"><%= t("organisations.show.mou_signatures.none") %></p>
 
-      <%= t("organisations.show.mou_signatures.preamble_html") %>
-
-      <%= t("organisations.show.mou_signatures.share_mou_link_html", mou_link: link_to(mou_signature_url, mou_signature_url)) %>
-
-      <p class="govuk-body"><%= govuk_link_to "View delegated MOU authorities", mou_delegations_path %></p>
-      <p class="govuk-body"><%= govuk_link_to "Non-Crown agreement", new_non_crown_agreement_signature_path %></p>
+      <% if @organisation.crown_body? %>
+        <%= t("organisations.show.mou_signatures.preamble_html") %>
+        <%= t("organisations.show.mou_signatures.share_mou_link_html", mou_link: link_to(mou_signature_url, mou_signature_url)) %>
+        <p class="govuk-body"><%= govuk_link_to "View delegated MOU authorities", mou_delegations_path %></p>
+      <% elsif @organisation.non_crown_body? %>
+        <p class="govuk-body"><%= govuk_link_to "Review non-Crown agreement", new_non_crown_agreement_signature_path %></p>
+      <% end %>
     <% end %>
 
     <% end %>
