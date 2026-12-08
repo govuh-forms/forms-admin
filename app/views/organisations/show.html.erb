@@ -79,16 +79,20 @@
       <p class="govuk-body">Approved on <%= l(non_crown_approval.approved_on, format: :long) %> under reference <strong><%= non_crown_approval.authority_reference %></strong>. Recorded by <%= non_crown_approval.recorded_by.email %>.</p>
       <p class="govuk-body">Authorising officer: <%= non_crown_approval.authorising_officer_name %>. Scope: <%= non_crown_approval.authority_scope %>.</p>
       <p class="govuk-body">Agreement: <%= @organisation.current_non_crown_agreement? ? "Current edition accepted" : "Current edition not accepted" %>.</p>
-      <%= form_with url: revoke_non_crown_organisation_approval_path(non_crown_approval), method: :patch do |f| %>
-        <%= f.govuk_text_field :revocation_reason, label: { text: "Reason and reference for revocation" } %>
-        <%= f.govuk_submit "Record revocation", warning: true %>
+      <% if @current_user.super_admin? && @current_user.has_access? && !@current_user.disabled? %>
+        <%= form_with url: revoke_non_crown_organisation_approval_path(non_crown_approval), method: :patch do |f| %>
+          <%= f.govuk_text_field :revocation_reason, label: { text: "Reason and reference for revocation" } %>
+          <%= f.govuk_submit "Record revocation", warning: true %>
+        <% end %>
       <% end %>
-    <% elsif @organisation.non_crown_participant? %>
+    <% elsif @organisation.non_crown_organisation_approvals.exists? %>
       <p class="govuk-body">Previous non-Crown approval revoked. No current approval to accept or publish forms.</p>
       <p><%= govuk_link_to "Record a new institutional approval", new_non_crown_organisation_approval_path(organisation_id: @organisation.id) %></p>
     <% else %>
       <p class="govuk-body">No non-Crown approval recorded.</p>
-      <p><%= govuk_link_to "Record an existing institutional approval", new_non_crown_organisation_approval_path(organisation_id: @organisation.id) %></p>
+      <% if @current_user.super_admin? && @current_user.has_access? && !@current_user.disabled? %>
+        <p><%= govuk_link_to "Record an existing institutional approval", new_non_crown_organisation_approval_path(organisation_id: @organisation.id) %></p>
+      <% end %>
     <% end %>
     <% end %>
     <h2 class="govuk-heading-m"><%= t("organisations.show.mou_signatures.heading") %></h2>
