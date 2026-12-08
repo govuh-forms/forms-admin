@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_14_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_015500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -296,11 +296,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_14_120000) do
     t.string "signatory_capacity"
     t.boolean "authority_confirmed", default: false, null: false
     t.bigint "mou_delegation_id"
+    t.bigint "non_crown_organisation_approval_id"
     t.index ["mou_delegation_id"], name: "index_mou_signatures_on_mou_delegation_id"
-    t.index ["organisation_id", "agreement_type", "accepted_document_version"], name: "unique_current_form_agreement_per_organisation", unique: true, where: "(accepted_document_version IS NOT NULL)"
+    t.index ["non_crown_organisation_approval_id"], name: "index_mou_signatures_on_non_crown_organisation_approval_id"
+    t.index ["organisation_id", "accepted_document_version", "non_crown_organisation_approval_id"], name: "unique_non_crown_acceptance_per_approval", unique: true, where: "((accepted_document_version IS NOT NULL) AND ((agreement_type)::text = 'non_crown'::text) AND (non_crown_organisation_approval_id IS NOT NULL))"
+    t.index ["organisation_id", "accepted_document_version"], name: "unique_current_crown_agreement_per_organisation", unique: true, where: "((accepted_document_version IS NOT NULL) AND ((agreement_type)::text = 'crown'::text))"
     t.index ["organisation_id"], name: "index_mou_signatures_on_organisation_id"
     t.index ["user_id"], name: "index_mou_signatures_on_user_id"
     t.index ["user_id"], name: "index_mou_signatures_on_user_id_unique_without_organisation_id", unique: true, where: "(organisation_id IS NULL)", comment: "Users can only sign a single MOU without an organisation"
+  end
+
+  create_table "non_crown_organisation_approvals", force: :cascade do |t|
+    t.bigint "organisation_id", null: false
+    t.bigint "recorded_by_id", null: false
+    t.bigint "revoked_by_id"
+    t.string "authority_reference", limit: 500, null: false
+    t.string "authorising_officer_name", limit: 180, null: false
+    t.text "authority_scope", null: false
+    t.date "approved_on", null: false
+    t.datetime "revoked_at"
+    t.text "revocation_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organisation_id"], name: "index_current_non_crown_approval_by_organisation", unique: true, where: "(revoked_at IS NULL)"
+    t.index ["organisation_id"], name: "index_non_crown_organisation_approvals_on_organisation_id"
+    t.index ["recorded_by_id"], name: "index_non_crown_organisation_approvals_on_recorded_by_id"
+    t.index ["revoked_by_id"], name: "index_non_crown_organisation_approvals_on_revoked_by_id"
+    t.check_constraint "revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL OR revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND length(TRIM(BOTH FROM revocation_reason)) > 0", name: "non_crown_approvals_complete_revocation"
   end
 
   create_table "organisation_brands", force: :cascade do |t|
@@ -311,6 +333,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_14_120000) do
     t.index ["brand_id"], name: "index_organisation_brands_on_brand_id"
     t.index ["organisation_id", "brand_id"], name: "index_organisation_brands_unique", unique: true
     t.index ["organisation_id"], name: "index_organisation_brands_on_organisation_id"
+  end
+
+  create_table "organisation_classifications", force: :cascade do |t|
+    t.bigint "organisation_id", null: false
+    t.bigint "recorded_by_id", null: false
+    t.string "status", limit: 20, null: false
+    t.string "authority_reference", limit: 500, null: false
+    t.string "authorising_officer_name", limit: 180, null: false
+    t.date "effective_on", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organisation_id"], name: "index_organisation_classifications_on_organisation_id", unique: true
+    t.index ["recorded_by_id"], name: "index_organisation_classifications_on_recorded_by_id"
+    t.check_constraint "length(TRIM(BOTH FROM authority_reference)) >= 6 AND length(TRIM(BOTH FROM authorising_officer_name)) > 0", name: "organisation_classifications_evidence_required"
+    t.check_constraint "status::text = ANY (ARRAY['crown'::character varying, 'non_crown'::character varying]::text[])", name: "organisation_classifications_valid_status"
   end
 
   create_table "organisation_domains", force: :cascade do |t|
@@ -452,10 +489,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_14_120000) do
   add_foreign_key "mou_delegations", "users", column: "granted_by_id"
   add_foreign_key "mou_delegations", "users", column: "revoked_by_id"
   add_foreign_key "mou_signatures", "mou_delegations", on_delete: :restrict
+  add_foreign_key "mou_signatures", "non_crown_organisation_approvals", on_delete: :restrict
   add_foreign_key "mou_signatures", "organisations"
   add_foreign_key "mou_signatures", "users"
+  add_foreign_key "non_crown_organisation_approvals", "organisations"
+  add_foreign_key "non_crown_organisation_approvals", "users", column: "recorded_by_id"
+  add_foreign_key "non_crown_organisation_approvals", "users", column: "revoked_by_id"
   add_foreign_key "organisation_brands", "brands"
   add_foreign_key "organisation_brands", "organisations"
+  add_foreign_key "organisation_classifications", "organisations", on_delete: :restrict
+  add_foreign_key "organisation_classifications", "users", column: "recorded_by_id", on_delete: :restrict
   add_foreign_key "organisation_domains", "organisations"
   add_foreign_key "organisations", "brands", column: "default_brand_id"
   add_foreign_key "page_translations", "pages"
