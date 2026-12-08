@@ -26,14 +26,14 @@ class FormPolicy
   end
 
   def can_make_form_live?
-    return false if form.group&.organisation&.non_crown_participant? && !form.group.organisation.current_non_crown_agreement?
+    return false unless form.group&.organisation&.authorised_to_publish_forms?
     return can_view_form? if form.group&.active? && can_administer_group?
 
     false
   end
 
   def can_make_language_live?
-    return false if form.group&.organisation&.non_crown_participant? && !form.group.organisation.current_non_crown_agreement?
+    return false unless form.group&.organisation&.authorised_to_publish_forms?
     return can_view_form? if form.group&.active? && can_administer_group?
 
     false
