@@ -3,7 +3,33 @@ require "rails_helper"
 describe FormPolicy do
   subject(:policy) { described_class.new(user, form) }
 
-  let(:organisation) { build :organisation, :with_signed_mou, id: 1 }
+  # These policy examples use an existing Crown organisation with a
+  # recorded institutional classification and valid current agreement.
+  let(:organisation) do
+    crown_organisation = create(:organisation)
+    verifier = create(:user, organisation: crown_organisation, role: :super_admin)
+    OrganisationClassification.create!(
+      organisation: crown_organisation,
+      recorded_by: verifier,
+      status: :crown,
+      authority_reference: "QA-CROWN-STATUS-20261208",
+      authorising_officer_name: "QA verifying officer",
+      effective_on: Date.current,
+      evidence_checked: "1",
+    )
+    signatory = create(:user, organisation: crown_organisation, role: :organisation_admin)
+    MouSignature.create!(
+      organisation: crown_organisation,
+      user: signatory,
+      agreement_type: :crown,
+      agreed: "1",
+      authority_confirmed: true,
+      signatory_capacity: "QA organisation administrator",
+      accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
+      document_sha256: MouSignature.current_crown_document_sha256,
+    )
+    crown_organisation
+  end
   let(:form) { create :form, creator_id: 123 }
   let(:group) { create(:group, name: "Group 1", organisation:, status: group_status) }
   let(:group_status) { :trial }
@@ -41,7 +67,7 @@ describe FormPolicy do
         end
 
         context "and the user is not in the same organisation as the group" do
-          let(:other_organisation) { build :organisation, id: 2, slug: "other" }
+          let(:other_organisation) { create :organisation, slug: "other" }
 
           let(:user) { build :organisation_admin_user, organisation: other_organisation }
 
@@ -56,7 +82,7 @@ describe FormPolicy do
       it { is_expected.to permit_actions(%i[can_view_form]) }
 
       context "and a form from another organisation" do
-        let(:organisation) { build :organisation, id: 2, slug: "non-gds" }
+        let(:organisation) { create :organisation, slug: "non-gds" }
 
         it { is_expected.to permit_actions(%i[can_view_form]) }
       end
