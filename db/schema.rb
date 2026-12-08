@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_015500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_104000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -325,7 +325,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_015500) do
     t.index ["organisation_id"], name: "index_non_crown_organisation_approvals_on_organisation_id"
     t.index ["recorded_by_id"], name: "index_non_crown_organisation_approvals_on_recorded_by_id"
     t.index ["revoked_by_id"], name: "index_non_crown_organisation_approvals_on_revoked_by_id"
-    t.check_constraint "revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL AND revocation_authority_reference IS NULL AND revocation_authorising_officer_name IS NULL AND revocation_decided_on IS NULL OR revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND revocation_reason IS NOT NULL AND length(TRIM(BOTH FROM revocation_reason)) > 0 AND revocation_authority_reference IS NOT NULL AND length(TRIM(BOTH FROM revocation_authority_reference)) >= 6 AND revocation_authorising_officer_name IS NOT NULL AND length(TRIM(BOTH FROM revocation_authorising_officer_name)) > 0 AND revocation_decided_on IS NOT NULL", name: "non_crown_approvals_complete_revocation"
+    t.check_constraint "revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL AND revocation_authority_reference IS NULL AND revocation_authorising_officer_name IS NULL AND revocation_decided_on IS NULL OR revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND revocation_reason IS NOT NULL AND length(TRIM(BOTH FROM revocation_reason)) > 0 AND revocation_authority_reference IS NOT NULL AND length(TRIM(BOTH FROM revocation_authority_reference)) >= 6 AND revocation_authorising_officer_name IS NOT NULL AND length(TRIM(BOTH FROM revocation_authorising_officer_name)) > 0 AND revocation_decided_on IS NOT NULL", name: "non_crown_approvals_complete_revocation", validate: false
   end
 
   create_table "organisation_brands", force: :cascade do |t|
