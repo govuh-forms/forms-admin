@@ -123,7 +123,7 @@ RSpec.describe MouSignaturesController, type: :request do
     it "shows the participation requirement before approval" do
       get non_crown_agreement_signature_url
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("non-Crown")
+      expect(response.body).to include("Non-Crown organisation approval required")
     end
 
     it "rejects non-Crown signature without a recorded approval" do
