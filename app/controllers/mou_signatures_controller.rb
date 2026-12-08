@@ -14,9 +14,7 @@ class MouSignaturesController < WebController
   end
 
   def new
-    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
     return render :non_crown_pending if @agreement_type == :non_crown && !non_crown_eligible?
-    return redirect_to show_path if already_signed?
 
     @delegation_targets = MouDelegation.currently_valid
       .where(user: current_user)
@@ -32,6 +30,9 @@ class MouSignaturesController < WebController
       render :select_organisation
       return
     end
+
+    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
+    return redirect_to show_path if already_signed?
 
     @mou_signature = MouSignature.new(organisation: @organisation)
     render :review unless authorised_signatory?
