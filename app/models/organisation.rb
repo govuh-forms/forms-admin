@@ -45,11 +45,13 @@ class Organisation < ApplicationRecord
   end
 
   def current_non_crown_agreement?
-    non_crown_body? && active_non_crown_approval&.active? &&
-      mou_signatures.non_crown.where(
-        accepted_document_version: MouSignature::CURRENT_NON_CROWN_EDITION,
-        non_crown_organisation_approval_id: active_non_crown_approval.id
-      ).exists?
+    approval = active_non_crown_approval
+    return false unless non_crown_body? && approval&.active?
+
+    mou_signatures.non_crown.where(
+      accepted_document_version: MouSignature::CURRENT_NON_CROWN_EDITION,
+      non_crown_organisation_approval_id: approval.id
+    ).exists?
   end
   has_many :organisation_domains, dependent: :destroy
 
