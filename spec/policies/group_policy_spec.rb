@@ -78,10 +78,12 @@ RSpec.describe GroupPolicy do
       end
     end
 
-    it "scope includes the organisation's groups" do
-      organisation_group_ids = Group.for_organisation(user.organisation).pluck(:id)
-      result_ids = GroupPolicy::Scope.new(user, Group).resolve.pluck(:id)
-      expect(result_ids).to include(*organisation_group_ids)
+    it "scope includes the organisation's persisted groups" do
+      owned_organisation = create(:organisation)
+      owned_group = create(:group, organisation: owned_organisation)
+      scoped_user = create(:user, role: :organisation_admin, organisation: owned_organisation)
+
+      expect(GroupPolicy::Scope.new(scoped_user, Group).resolve).to include(owned_group)
     end
   end
 
