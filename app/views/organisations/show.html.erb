@@ -81,7 +81,11 @@
       <p class="govuk-body">Agreement: <%= @organisation.current_non_crown_agreement? ? "Current edition accepted" : "Current edition not accepted" %>.</p>
       <% if @current_user.super_admin? && @current_user.has_access? && !@current_user.disabled? %>
         <%= form_with url: revoke_non_crown_organisation_approval_path(non_crown_approval), method: :patch do |f| %>
-          <%= f.govuk_text_field :revocation_reason, label: { text: "Reason and reference for revocation" } %>
+          <p class="govuk-body">Record the competent institutional decision revoking this approval. This administration screen records the decision; it does not authorise one.</p>
+          <%= f.govuk_text_field :revocation_reason, label: { text: "Reason for revocation" } %>
+          <%= f.govuk_text_field :revocation_authority_reference, label: { text: "Institutional revocation decision reference" } %>
+          <%= f.govuk_text_field :revocation_authorising_officer_name, label: { text: "Officer who authorised revocation" } %>
+          <%= f.govuk_text_field :revocation_decided_on, label: { text: "Date of institutional decision (YYYY-MM-DD)" } %>
           <%= f.govuk_submit "Record revocation", warning: true %>
         <% end %>
       <% end %>
