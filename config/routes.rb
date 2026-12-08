@@ -256,6 +256,8 @@ Rails.application.routes.draw do
   resources :brands, only: %i[index show new create edit update]
 
   if Settings.features.organisation_agreement.enabled
+    resources :organisation_classifications, path: "organisation-classifications", only: %i[new create]
+
     resources :non_crown_organisation_approvals, path: "non-crown-organisation-approvals", only: %i[new create] do
       member { patch :revoke }
     end
