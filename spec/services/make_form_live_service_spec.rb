@@ -3,11 +3,34 @@ require "rails_helper"
 describe MakeFormLiveService do
   subject(:make_form_live_service) { described_class.call(current_form:, current_user:) }
 
-  let(:current_form) { create :form, :ready_for_live }
+  let(:organisation) { create(:organisation) }
+  let(:recording_admin) { create(:user, organisation:, role: :super_admin) }
+  let(:current_user) { create(:user, organisation:, role: :organisation_admin) }
+  let(:group) { create(:group, organisation:, creator: current_user) }
+  let(:current_form) { create(:form, :ready_for_live, :with_group, group:) }
   let(:live_form_document) { current_form.latest_form_document }
-  let(:current_user) { build :user }
 
   before do
+    # Publishing requires a verified Crown body and a currently accepted MOU.
+    OrganisationClassification.create!(
+      organisation:,
+      recorded_by: recording_admin,
+      status: :crown,
+      authority_reference: "QA-PUBLICATION-STATUS-20261208",
+      authorising_officer_name: "QA institutional verifier",
+      effective_on: Date.current,
+      evidence_checked: "1",
+    )
+    MouSignature.create!(
+      user: current_user,
+      organisation:,
+      agreement_type: :crown,
+      agreed: "1",
+      authority_confirmed: true,
+      signatory_capacity: "QA organisation administrator",
+      accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
+      document_sha256: MouSignature.current_crown_document_sha256,
+    )
     current_form.set_task_status_service(TaskStatusService.new(form: current_form))
   end
 
@@ -24,7 +47,7 @@ describe MakeFormLiveService do
     end
 
     context "when draft form has live version" do
-      let(:current_form) { create :form, :live_with_draft }
+      let(:current_form) { create :form, :live_with_draft, :with_group, group: }
 
       context "when submission email has not been changed" do
         it "does not call the SubmissionEmailMailer" do
@@ -80,7 +103,7 @@ describe MakeFormLiveService do
       let(:language) { "cy" }
 
       context "when the form has a live English version" do
-        let(:current_form) { create :form, :ready_for_live, :with_welsh_translation }
+        let(:current_form) { create :form, :ready_for_live, :with_welsh_translation, :with_group, group: }
 
         before do
           current_form.make_english_version_live!
@@ -111,7 +134,7 @@ describe MakeFormLiveService do
     end
 
     context "when changes to live form are being made live" do
-      let(:current_form) { create :form, :live_with_draft }
+      let(:current_form) { create :form, :live_with_draft, :with_group, group: }
 
       it "returns a different page title" do
         expect(make_form_live_service.page_title).to eq I18n.t("page_titles.your_changes_are_live")
@@ -120,10 +143,7 @@ describe MakeFormLiveService do
   end
 
   describe "#confirmation_page_body" do
-    let(:group) { create :group }
-
     before do
-      GroupForm.create!(group:, form: current_form)
       make_form_live_service.make_live
     end
 
@@ -132,7 +152,7 @@ describe MakeFormLiveService do
     end
 
     context "when changes to live form are being made live" do
-      let(:current_form) { create :form, :live_with_draft }
+      let(:current_form) { create :form, :live_with_draft, :with_group, group: }
 
       it "returns different confirmation page body" do
         expect(make_form_live_service.confirmation_page_body).to eq I18n.t("make_changes_live.confirmation.body_html")
