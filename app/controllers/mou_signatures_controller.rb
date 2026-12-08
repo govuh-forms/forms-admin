@@ -4,6 +4,7 @@ class MouSignaturesController < WebController
   before_action :require_authorised_signatory, only: :create
 
   def show
+    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
     return render :non_crown_pending if @agreement_type == :non_crown && !non_crown_eligible?
 
     @mou_signature = current_organisation_agreement
@@ -13,6 +14,7 @@ class MouSignaturesController < WebController
   end
 
   def new
+    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
     return render :non_crown_pending if @agreement_type == :non_crown && !non_crown_eligible?
     return redirect_to show_path if already_signed?
 
@@ -37,7 +39,7 @@ class MouSignaturesController < WebController
 
   def create
     return head :forbidden if @agreement_type == :non_crown && !non_crown_eligible?
-    return head :forbidden if @agreement_type == :crown && @organisation.non_crown_participant?
+    return head :forbidden if @agreement_type == :crown && !crown_eligible?
     return redirect_to show_path if already_signed?
 
     @mou_signature = MouSignature.new(mou_signature_params)
@@ -71,6 +73,7 @@ class MouSignaturesController < WebController
   end
 
   def confirmation
+    return render :classification_pending if @agreement_type == :crown && !crown_eligible?
     return render :non_crown_pending if @agreement_type == :non_crown && !non_crown_eligible?
 
     record = current_organisation_agreement
@@ -101,7 +104,12 @@ class MouSignaturesController < WebController
   end
 
   def non_crown_eligible?
-    @organisation&.active_non_crown_approval&.active? && !@organisation.closed?
+    @organisation&.non_crown_body? &&
+      @organisation.active_non_crown_approval&.active? && !@organisation.closed?
+  end
+
+  def crown_eligible?
+    @organisation&.crown_body? && !@organisation.closed?
   end
 
   def set_agreement_type
