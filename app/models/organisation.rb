@@ -79,15 +79,23 @@ class Organisation < ApplicationRecord
   }
 
   scope :by_agreement_type, lambda { |agreement_type|
+    current_crown = MouSignature.crown.where(
+      accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
+    ).where.not(organisation_id: nil)
+    current_non_crown = MouSignature.non_crown.where(
+      accepted_document_version: MouSignature::CURRENT_NON_CROWN_EDITION,
+    ).where.not(organisation_id: nil)
+    current_agreements = current_crown.or(current_non_crown)
+
     case agreement_type
     when "crown"
-      where(id: MouSignature.crown.where(accepted_document_version: MouSignature::CURRENT_CROWN_EDITION).select(:organisation_id))
+      where(id: current_crown.select(:organisation_id))
     when "non_crown"
-      where(id: MouSignature.non_crown.where.not(accepted_document_version: nil).select(:organisation_id))
+      where(id: current_non_crown.select(:organisation_id))
     when "signed"
-      where(id: MouSignature.where(accepted_document_version: MouSignature::CURRENT_CROWN_EDITION).select(:organisation_id))
+      where(id: current_agreements.select(:organisation_id))
     when "none"
-      where.not(id: MouSignature.where(accepted_document_version: MouSignature::CURRENT_CROWN_EDITION).select(:organisation_id))
+      where.not(id: current_agreements.select(:organisation_id))
     end
   }
 
