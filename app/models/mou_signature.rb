@@ -52,9 +52,10 @@ class MouSignature < ApplicationRecord
 
     permitted = if crown?
                   non_crown_organisation_approval_id.nil? &&
-                    !organisation&.non_crown_participant? && (direct || delegated)
+                    organisation&.crown_body? && (direct || delegated)
                 elsif non_crown?
-                  non_crown_organisation_approval&.active? &&
+                  organisation&.non_crown_body? &&
+                    non_crown_organisation_approval&.active? &&
                     non_crown_organisation_approval.organisation_id == organisation_id && direct
                 else
                   false
