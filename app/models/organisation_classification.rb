@@ -36,8 +36,8 @@ private
   def classification_consistent_with_existing_agreements
     return unless organisation
 
-    if crown? && organisation.non_crown_organisation_approvals.exists?
-      errors.add(:base, "This organisation has non-Crown approval history. Its status needs an authorised review before reclassification")
+    if crown? && (organisation.non_crown_organisation_approvals.exists? || organisation.mou_signatures.non_crown.exists?)
+      errors.add(:base, "This organisation has non-Crown participation or agreement history. Its status needs an authorised review before reclassification")
     elsif non_crown? && organisation.mou_signatures.crown.exists?
       errors.add(:base, "This organisation has Crown agreement history. Its status needs an authorised review before reclassification")
     end
