@@ -161,7 +161,11 @@ RSpec.describe OrganisationsController, type: :request do
 
       it "sorts by first agreement signed date descending, organisations without an agreement last" do
         InstitutionalAgreementFixtures.record_current_agreement!(organisation_n, kind: :crown, signed_at: 1.year.ago)
+        # Sign while the organisation is operational, then close it. Closure
+        # must preserve the historical memorandum and its original date.
+        organisation_z.update!(closed: false)
         InstitutionalAgreementFixtures.record_current_agreement!(organisation_z, kind: :crown, signed_at: 1.week.ago)
+        organisation_z.update!(closed: true)
 
         get path, params: { filter: { sort: "agreement_date" } }
 
