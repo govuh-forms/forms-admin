@@ -27,10 +27,17 @@ class NonCrownOrganisationApproval < ApplicationRecord
       organisation.present? && !organisation.closed?
   end
 
-  def revoke!(actor:, reason:)
+  def revoke!(actor:, reason:, authority_reference:, authorising_officer_name:, decided_on:)
     raise ArgumentError, "Recording official is not authorised" unless
       actor&.super_admin? && actor.has_access? && !actor.disabled?
     raise ArgumentError, "Revocation requires a recorded reason" if reason.to_s.strip.empty?
+    raise ArgumentError, "A verified institutional decision reference is required" if authority_reference.to_s.strip.length < 6
+    raise ArgumentError, "An authorising officer must be identified" if authorising_officer_name.to_s.strip.empty?
+
+    decision_date = Date.iso8601(decided_on.to_s)
+    if decision_date > Date.current || decision_date < approved_on
+      raise ArgumentError, "Revocation decision date is invalid"
+    end
 
     archived_form_ids = []
     with_lock do
@@ -49,7 +56,10 @@ class NonCrownOrganisationApproval < ApplicationRecord
       end
 
       update!(revoked_at: Time.current, revoked_by: actor,
-              revocation_reason: reason.to_s.strip)
+              revocation_reason: reason.to_s.strip,
+              revocation_authority_reference: authority_reference.to_s.strip,
+              revocation_authorising_officer_name: authorising_officer_name.to_s.strip,
+              revocation_decided_on: decision_date)
     end
     archived_form_ids
   end
