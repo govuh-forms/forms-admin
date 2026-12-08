@@ -140,6 +140,7 @@ class User < ApplicationRecord
 
   def current_organisation_agreement_scope
     return MouSignature.none unless organisation
+    return MouSignature.none unless organisation.crown_body? || organisation.non_crown_body?
 
     type, edition = organisation_agreement_type_and_edition
     scope = MouSignature.where(organisation:, agreement_type: type,
@@ -154,9 +155,13 @@ class User < ApplicationRecord
   end
 
   def organisation_agreement_type_and_edition
-    organisation&.non_crown_participant? ?
-      [:non_crown, MouSignature::CURRENT_NON_CROWN_EDITION] :
+    if organisation&.non_crown_body?
+      [:non_crown, MouSignature::CURRENT_NON_CROWN_EDITION]
+    elsif organisation&.crown_body?
       [:crown, MouSignature::CURRENT_CROWN_EDITION]
+    else
+      [nil, nil]
+    end
   end
 
   def collect_analytics?
