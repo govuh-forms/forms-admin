@@ -34,14 +34,7 @@ class GroupPolicy < ApplicationPolicy
   def upgrade?
     return false unless organisation_admin_or_super_admin?
     return true unless Settings.features.organisation_agreement.enabled
-    return true if record.organisation.slug == "government-digital-service"
-
-    return record.organisation.current_non_crown_agreement? if record.organisation.non_crown_participant?
-
-    record.organisation.mou_signatures.where(
-      agreement_type: :crown,
-      accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
-    ).exists?
+    record.organisation.authorised_to_publish_forms?
   end
 
   def add_group_admin?
