@@ -92,7 +92,7 @@
     <% end %>
     <% end %>
     <h2 class="govuk-heading-m"><%= t("organisations.show.mou_signatures.heading") %></h2>
-    <% current_acceptance = @organisation.authorised_to_publish_forms? %>
+    <% current_acceptance = @organisation.non_crown_body? ? @organisation.current_non_crown_agreement? : @organisation.current_crown_agreement? %>
     <% if current_acceptance %>
       <p class="govuk-body"><%= @organisation.non_crown_participant? ? "Current non-Crown agreement accepted." : "Current Crown memorandum accepted." %></p>
     <% else %>
