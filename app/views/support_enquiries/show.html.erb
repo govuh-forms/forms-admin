@@ -1,0 +1,29 @@
+<% set_page_title("Support enquiry #{@enquiry.reference}") %>
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <%= link_to "Back to support enquiries", support_enquiries_path, class: "govuk-back-link" %>
+    <h1 class="govuk-heading-l"><%= @enquiry.reference %></h1>
+    <dl class="govuk-summary-list">
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Received</dt><dd class="govuk-summary-list__value"><%= l(@enquiry.created_at, format: :long) %></dd></div>
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Type</dt><dd class="govuk-summary-list__value"><%= @enquiry.category.humanize %></dd></div>
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Requester</dt><dd class="govuk-summary-list__value"><%= @enquiry.contact_name %></dd></div>
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Email</dt><dd class="govuk-summary-list__value"><% if @enquiry.contact_email.present? %><%= mail_to @enquiry.contact_email %><% else %>Not provided<% end %></dd></div>
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Discord</dt><dd class="govuk-summary-list__value"><%= @enquiry.discord_contact.presence || "Not provided" %></dd></div>
+    </dl>
+    <h2 class="govuk-heading-m">Enquiry</h2>
+    <div class="govuk-inset-text" style="white-space:pre-wrap"><%= @enquiry.message %></div>
+    <h2 class="govuk-heading-m">Update case</h2>
+    <p class="govuk-body">Replies are saved to the requester's private case-status page. No email or Discord message is sent automatically. If staff contact the requester through a provided channel, record the outcome here.</p>
+    <%= form_with model: @enquiry, url: support_enquiry_path(@enquiry), method: :patch do |f| %>
+      <div class="govuk-form-group">
+        <%= f.label :status, "Status", class: "govuk-label" %>
+        <%= f.select :status, SupportEnquiry::STATUSES.map { |s| [s.humanize, s] }, {}, class: "govuk-select" %>
+      </div>
+      <div class="govuk-form-group">
+        <%= f.label :staff_reply, "Reply to requester", class: "govuk-label" %>
+        <%= f.text_area :staff_reply, rows: 8, maxlength: 10000, class: "govuk-textarea" %>
+      </div>
+      <%= f.submit "Save case", class: "govuk-button" %>
+    <% end %>
+  </div>
+</div>
