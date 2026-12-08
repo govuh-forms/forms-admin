@@ -316,13 +316,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_015500) do
     t.date "approved_on", null: false
     t.datetime "revoked_at"
     t.text "revocation_reason"
+    t.string "revocation_authority_reference", limit: 500
+    t.string "revocation_authorising_officer_name", limit: 180
+    t.date "revocation_decided_on"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["organisation_id"], name: "index_current_non_crown_approval_by_organisation", unique: true, where: "(revoked_at IS NULL)"
     t.index ["organisation_id"], name: "index_non_crown_organisation_approvals_on_organisation_id"
     t.index ["recorded_by_id"], name: "index_non_crown_organisation_approvals_on_recorded_by_id"
     t.index ["revoked_by_id"], name: "index_non_crown_organisation_approvals_on_revoked_by_id"
-    t.check_constraint "revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL OR revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND length(TRIM(BOTH FROM revocation_reason)) > 0", name: "non_crown_approvals_complete_revocation"
+    t.check_constraint "revoked_at IS NULL AND revoked_by_id IS NULL AND revocation_reason IS NULL AND revocation_authority_reference IS NULL AND revocation_authorising_officer_name IS NULL AND revocation_decided_on IS NULL OR revoked_at IS NOT NULL AND revoked_by_id IS NOT NULL AND length(TRIM(BOTH FROM revocation_reason)) > 0 AND length(TRIM(BOTH FROM revocation_authority_reference)) >= 6 AND length(TRIM(BOTH FROM revocation_authorising_officer_name)) > 0 AND revocation_decided_on IS NOT NULL", name: "non_crown_approvals_complete_revocation"
   end
 
   create_table "organisation_brands", force: :cascade do |t|
