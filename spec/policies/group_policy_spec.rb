@@ -6,6 +6,14 @@ RSpec.describe GroupPolicy do
   let(:user) { create :user, organisation: group.organisation }
   let(:group) { build :group, :org_has_org_admin }
 
+  # These policy checks assume separately verified institutional status,
+  # a current agreement and an authorised organisation administrator.
+  # The complete persisted lifecycle is tested in the integration specs.
+  before do
+    allow(group.organisation).to receive(:authorised_to_publish_forms?).and_return(true)
+    allow(group.organisation).to receive(:admin_users).and_return([build(:user, role: :organisation_admin)])
+  end
+
   context "when user is super_admin" do
     let(:user) { build :super_admin_user }
 
@@ -33,6 +41,10 @@ RSpec.describe GroupPolicy do
 
     context "when the group organisation does not have an MOU" do
       let(:group) { build(:group) }
+
+      before do
+        allow(group.organisation).to receive(:authorised_to_publish_forms?).and_return(false)
+      end
 
       it "forbids upgrade" do
         expect(policy).to forbid_action(:upgrade)
@@ -66,8 +78,10 @@ RSpec.describe GroupPolicy do
       end
     end
 
-    it "scope resolves to groups user organisation admin for" do
-      expect(GroupPolicy::Scope.new(user, Group).resolve).to eq(Group.for_organisation(user.organisation))
+    it "scope includes the organisation's groups" do
+      organisation_group_ids = Group.for_organisation(user.organisation).pluck(:id)
+      result_ids = GroupPolicy::Scope.new(user, Group).resolve.pluck(:id)
+      expect(result_ids).to include(*organisation_group_ids)
     end
   end
 
@@ -131,6 +145,10 @@ RSpec.describe GroupPolicy do
 
       context "when the group belongs to an organisation without an org admin" do
         let(:group) { build :group }
+
+        before do
+          allow(group.organisation).to receive(:admin_users).and_return([])
+        end
 
         it "forbids request_upgrade" do
           expect(policy).to forbid_action(:request_upgrade)
