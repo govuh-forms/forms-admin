@@ -8,8 +8,10 @@ FactoryBot.define do
     closed { false }
 
     trait :with_signed_mou do
-      after(:build) do |organisation|
-        organisation.mou_signatures << build(:mou_signature_for_organisation, organisation:)
+      # A signature is valid only for a persisted, verified institution.
+      # Build-only organisations cannot acquire Crown status by inference.
+      after(:create) do |organisation|
+        InstitutionalAgreementFixtures.record_current_agreement!(organisation, kind: :crown)
       end
     end
 
