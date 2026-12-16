@@ -9,7 +9,19 @@ FactoryBot.define do
 
     trait :with_signed_mou do
       after(:build) do |organisation|
-        organisation.mou_signatures << build(:mou_signature_for_organisation, organisation:)
+        # This is a fictional test acceptance. It must satisfy the same Crown
+        # agreement checks as a real authorised organisational signatory.
+        signer = build(:user, organisation:, role: :organisation_admin, has_access: true)
+        organisation.mou_signatures << build(
+          :mou_signature_for_organisation,
+          organisation:,
+          user: signer,
+          agreed: "1",
+          authority_confirmed: true,
+          signatory_capacity: "Organisation administrator",
+          accepted_document_version: MouSignature::CURRENT_CROWN_EDITION,
+          document_sha256: MouSignature.current_crown_document_sha256,
+        )
       end
     end
 
