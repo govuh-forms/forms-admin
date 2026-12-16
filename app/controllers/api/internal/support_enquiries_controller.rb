@@ -2,8 +2,8 @@ module Api
   module Internal
     class SupportEnquiriesController < ApplicationController
       skip_forgery_protection
-      before_action :verify_signed_request
       before_action :set_private_response_headers
+      before_action :verify_signed_request
 
       def create
         data = params.require(:support_enquiry).permit(:name, :email, :discord_contact, :message, :category).to_h
@@ -34,9 +34,9 @@ module Api
         timestamp = request.headers["X-UH-Support-Timestamp"].to_s
         signature = request.headers["X-UH-Support-Signature"].to_s
         valid_time = timestamp.match?(/\A\d{10}\z/) && (Time.now.to_i - timestamp.to_i).abs <= 180
-        return head :unauthorized unless secret.present? && valid_time && signature.match?(/\A[0-9a-f]{64}\z/)
+        return head :forbidden unless secret.present? && valid_time && signature.match?(/\A[0-9a-f]{64}\z/)
         expected = OpenSSL::HMAC.hexdigest("SHA256", secret, "#{timestamp}.#{request.raw_post}")
-        return head :unauthorized unless ActiveSupport::SecurityUtils.secure_compare(expected, signature)
+        return head :forbidden unless ActiveSupport::SecurityUtils.secure_compare(expected, signature)
       end
     end
   end
