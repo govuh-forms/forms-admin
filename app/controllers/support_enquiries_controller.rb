@@ -18,8 +18,8 @@ class SupportEnquiriesController < WebController
       return render plain: "Invalid ticket status", status: :unprocessable_entity
     end
     @enquiry.assign_attributes(allowed)
-    if @enquiry.will_save_change_to_staff_reply? && @enquiry.staff_reply.present?
-      @enquiry.replied_at = Time.current
+    if @enquiry.will_save_change_to_staff_reply?
+      @enquiry.replied_at = @enquiry.staff_reply.present? ? Time.current : nil
     end
     @enquiry.handled_by = @current_user.email
     if @enquiry.save
