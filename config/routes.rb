@@ -21,7 +21,7 @@ Rails.application.routes.draw do
   get "/sign-up" => "authentication#sign_up", as: :sign_up
   get "/sign-out" => "authentication#sign_out", as: :sign_out
   get "/sign-in" => "authentication#sign_in", as: :sign_in
-  get "/auth/failure" => "authentication#failure", as: :auth_failure unless Settings.auth_provider == "gds_sso"
+  get "/auth/failure" => "authentication#failure", as: :forms_auth_failure unless Settings.auth_provider == "gds_sso"
 
   scope "auth/:provider" do
     match "/callback" => "authentication#callback_from_omniauth", via: %i[get post]
