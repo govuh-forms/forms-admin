@@ -70,6 +70,36 @@ RSpec.describe "GOV.UH Forms first-party support intake", type: :request do
     expect(response.headers["Cache-Control"]).to eq("no-store")
   end
 
+  it "refuses an unsigned public request without creating a support case" do
+    body = { support_enquiry: valid_enquiry }.to_json
+
+    expect {
+      post "/api/internal/support_enquiries", params: body,
+        headers: { "CONTENT_TYPE" => "application/json" }
+    }.not_to change(SupportEnquiry, :count)
+
+    expect(response).to have_http_status(:forbidden)
+    expect(response).not_to be_redirect
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+  end
+
+  it "refuses an otherwise correctly signed request outside the allowed time window" do
+    body = { support_enquiry: valid_enquiry }.to_json
+    expired = (Time.current.to_i - 3600).to_s
+    headers = {
+      "CONTENT_TYPE" => "application/json",
+      "X-UH-Support-Timestamp" => expired,
+      "X-UH-Support-Signature" => OpenSSL::HMAC.hexdigest("SHA256", secret, "#{expired}.#{body}")
+    }
+
+    expect {
+      post "/api/internal/support_enquiries", params: body, headers:
+    }.not_to change(SupportEnquiry, :count)
+
+    expect(response).to have_http_status(:forbidden)
+    expect(response).not_to be_redirect
+  end
+
   it "requires both the signed internal request and the correct private case token for status" do
     post_enquiry(valid_enquiry)
     token = response.parsed_body.fetch("access_token")
