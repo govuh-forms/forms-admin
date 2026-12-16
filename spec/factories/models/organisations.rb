@@ -8,11 +8,11 @@ FactoryBot.define do
     closed { false }
 
     trait :with_signed_mou do
-      after(:build) do |organisation|
-        # This is a fictional test acceptance. It must satisfy the same Crown
-        # agreement checks as a real authorised organisational signatory.
-        signer = build(:user, organisation:, role: :organisation_admin, has_access: true)
-        organisation.mou_signatures << build(
+      after(:create) do |organisation|
+        # A Crown acceptance needs a persisted organisation and signatory.
+        # These are fictional test records, not institutional approval.
+        signer = create(:user, organisation:, role: :organisation_admin, has_access: true)
+        create(
           :mou_signature_for_organisation,
           organisation:,
           user: signer,
