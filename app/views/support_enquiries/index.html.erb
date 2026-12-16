@@ -1,0 +1,27 @@
+<% set_page_title("GOV.UH Forms support enquiries") %>
+<div class="govuk-width-container">
+  <h1 class="govuk-heading-l">GOV.UH Forms support enquiries</h1>
+  <p class="govuk-body">Incoming support enquiries are recorded here for authorised Government Digital Service staff.</p>
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-table__caption--m">Most recent 150 enquiries</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th class="govuk-table__header" scope="col">Reference</th>
+        <th class="govuk-table__header" scope="col">Received</th>
+        <th class="govuk-table__header" scope="col">Type</th>
+        <th class="govuk-table__header" scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      <% @enquiries.each do |enquiry| %>
+        <tr class="govuk-table__row">
+          <th scope="row" class="govuk-table__header"><%= link_to enquiry.reference, support_enquiry_path(enquiry), class: "govuk-link" %></th>
+          <td class="govuk-table__cell"><%= l(enquiry.created_at, format: :long) %></td>
+          <td class="govuk-table__cell"><%= enquiry.category.humanize %></td>
+          <td class="govuk-table__cell"><%= enquiry.status.humanize %></td>
+        </tr>
+      <% end %>
+      <% if @enquiries.empty? %><tr class="govuk-table__row"><td class="govuk-table__cell" colspan="4">No support enquiries have been received.</td></tr><% end %>
+    </tbody>
+  </table>
+</div>

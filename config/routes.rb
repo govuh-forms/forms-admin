@@ -1,4 +1,12 @@
 Rails.application.routes.draw do
+  # First-party GOV.UH Forms support intake; access-token status is separately
+  # protected by the signed internal API and the staff routes by Signon.
+  post "/api/internal/support_enquiries", to: "api/internal/support_enquiries#create"
+  get "/api/internal/support_enquiries/status/:access_token", to: "api/internal/support_enquiries#status"
+  get "/support-enquiries", to: "support_enquiries#index", as: :support_enquiries
+  get "/support-enquiries/:id", to: "support_enquiries#show", as: :support_enquiry
+  patch "/support-enquiries/:id", to: "support_enquiries#update"
+
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
