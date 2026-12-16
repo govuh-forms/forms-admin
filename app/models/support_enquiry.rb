@@ -24,11 +24,11 @@ class SupportEnquiry < ApplicationRecord
     token = SecureRandom.urlsafe_base64(32)
     enquiry = create!(
       reference: "UH-FORMS-#{SecureRandom.hex(6).upcase}",
-      category: attributes.fetch("category"),
-      contact_name: attributes.fetch("name"),
+      category: attributes["category"],
+      contact_name: attributes["name"],
       contact_email: attributes["email"].presence,
       discord_contact: attributes["discord_contact"].presence,
-      message: attributes.fetch("message"),
+      message: attributes["message"],
       access_token_digest: Digest::SHA256.hexdigest(token)
     )
     [enquiry, token]
