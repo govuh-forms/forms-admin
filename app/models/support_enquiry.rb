@@ -19,6 +19,7 @@ class SupportEnquiry < ApplicationRecord
   end
   validates :message, presence: true, length: { maximum: 10000 }
   validates :staff_reply, length: { maximum: 10000 }
+  validates :staff_reply, presence: true, if: -> { status == "answered" }
 
   def self.create_from_form!(attributes)
     token = SecureRandom.urlsafe_base64(32)
