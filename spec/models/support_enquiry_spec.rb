@@ -51,8 +51,8 @@ RSpec.describe SupportEnquiry, type: :model do
       case_record, = described_class.create_from_form!(complete_request)
 
       expect(case_record.update(status: "answered")).to be(false)
-      expect(case_record.reload.status).to eq("open")
       expect(case_record.errors[:staff_reply]).to be_present
+      expect(case_record.reload.status).to eq("open")
     end
 
     it "permits an answered case after a reply has been recorded" do
