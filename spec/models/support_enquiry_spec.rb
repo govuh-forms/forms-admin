@@ -47,6 +47,21 @@ RSpec.describe SupportEnquiry, type: :model do
       }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
+    it "cannot mark a case answered before a reply is recorded" do
+      case_record, = described_class.create_from_form!(complete_request)
+
+      expect(case_record.update(status: "answered")).to be(false)
+      expect(case_record.reload.status).to eq("open")
+      expect(case_record.errors[:staff_reply]).to be_present
+    end
+
+    it "permits an answered case after a reply has been recorded" do
+      case_record, = described_class.create_from_form!(complete_request)
+
+      expect(case_record.update(status: "answered", staff_reply: "Please use the form's existing help route.")).to be(true)
+      expect(case_record.reload.staff_reply).to include("existing help route")
+    end
+
     it "rejects an unsupported enquiry category" do
       expect {
         described_class.create_from_form!(complete_request.merge("category" => "ministerial_appointment"))
