@@ -65,7 +65,9 @@ RSpec.describe "GOV.UH Forms first-party support intake", type: :request do
       post_enquiry(modified, headers_override: signed_headers(original_body))
     }.not_to change(SupportEnquiry, :count)
 
-    expect(response).to have_http_status(:unauthorized)
+    expect(response).to have_http_status(:forbidden)
+    expect(response).not_to be_redirect
+    expect(response.headers["Cache-Control"]).to eq("no-store")
   end
 
   it "requires both the signed internal request and the correct private case token for status" do
